@@ -99,13 +99,14 @@ jobs:
           disable-animations: true
           emulator-options: >-
             -no-window
-            -gpu angle_indirect
+            -gpu swangle_indirect
             -noaudio
             -no-boot-anim
             -camera-back virtualscene
             -no-snapshot
           # IMPORTANT: android-emulator-runner exécute CHAQUE ligne YAML en `sh -c` isolé.
           # Les blocs multilignes (if/fi, {…}) cassent → scripts .sh (diag #1 FAIL exit 2).
+          # Diag #3 (Papa 19:58): -gpu swangle_indirect (pas angle_indirect).
           pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
           script: bash e2e/boot-diag-report.sh
       - name: Upload boot-diag

@@ -1,24 +1,23 @@
 name: artemis-boot-diag
 
+# Boot seul — camera/GPU preuves, aucun scénario UI / APK.
+# IMPORTANT: android-emulator-runner exécute CHAQUE ligne YAML en `sh -c` isolé
+# → scripts e2e/boot-diag-*.sh (pas de if/fi multiligne inline).
 on:
   workflow_dispatch:
     inputs:
       attempt:
         description: "Numéro de tentative diag (1|2|3)"
-        default: "1"
+        default: "3"
         type: string
       gpu:
-        description: "Option -gpu (angle_indirect|swiftshader_indirect|auto)"
-        default: "angle_indirect"
+        description: "Option -gpu (swangle_indirect|angle_indirect|swiftshader_indirect|auto)"
+        default: "swangle_indirect"
         type: string
       camera_back:
         description: "Option -camera-back"
         default: "virtualscene"
         type: string
-      patch_config_ini:
-        description: "true = patch hw.camera.back=virtualscene dans config.ini avant launch"
-        default: true
-        type: boolean
 
 permissions:
   contents: read
@@ -39,7 +38,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
-      - name: Licences Android + NDK
+      - name: Licences Android
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM="$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)"
@@ -68,52 +67,8 @@ jobs:
             -no-boot-anim
             -camera-back ${{ inputs.camera_back }}
             -no-snapshot
-          pre-emulator-launch-script: |
-            set -euo pipefail
-            AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
-            CFG="$AVD/config.ini"
-            echo "diag attempt=${{ inputs.attempt }} gpu=${{ inputs.gpu }} camera_back=${{ inputs.camera_back }} patch=${{ inputs.patch_config_ini }}"
-            echo "CFG=$CFG exists=$([ -f "$CFG" ] && echo yes || echo no)"
-            if [ "${{ inputs.patch_config_ini }}" = "true" ] && [ -f "$CFG" ]; then
-              sed -i '/^hw\.camera\.back=/d' "$CFG"
-              sed -i '/^hw\.camera\.front=/d' "$CFG"
-              echo 'hw.camera.back=virtualscene' >> "$CFG"
-              echo 'hw.camera.front=emulated' >> "$CFG"
-              echo "pre-emu PATCHED: $(grep hw.camera "$CFG" | tr '\n' ' ')"
-            else
-              echo "pre-emu NO PATCH (patch_config_ini=${{ inputs.patch_config_ini }})"
-              [ -f "$CFG" ] && echo "pre-emu existing: $(grep hw.camera "$CFG" | tr '\n' ' ' || echo none)"
-            fi
-          script: |
-            set -euo pipefail
-            mkdir -p boot-diag
-            {
-              echo "attempt=${{ inputs.attempt }}"
-              echo "requested_gpu=${{ inputs.gpu }}"
-              echo "requested_camera_back=${{ inputs.camera_back }}"
-              echo "patch_config_ini=${{ inputs.patch_config_ini }}"
-              echo "boot_ok=1"
-              echo "--- getprop camera/gpu ---"
-              adb shell getprop | grep -iE 'camera|qemu.camera|gpu|ro.kernel.qemu.gltransport|ro.hardware.egl' || true
-              echo "--- hw.camera from config.ini ---"
-              AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
-              grep -E 'hw\.camera|hw\.gpu' "$AVD/config.ini" || true
-              echo "--- dumpsys media.camera (head) ---"
-              adb shell dumpsys media.camera 2>/dev/null | head -80 || echo "dumpsys media.camera failed"
-              echo "--- dumpsys virtualscene hits ---"
-              adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || echo 0
-              echo "--- emulator log gpu lines ---"
-              # reactivecircus may leave emulator log; best-effort
-              dmesg 2>/dev/null | grep -iE 'gpu|angle|swiftshader' | tail -20 || true
-            } | tee boot-diag/report.txt
-            # Explicit markers for Papa
-            HW=$(grep '^hw.camera.back=' "$AVD/config.ini" 2>/dev/null | cut -d= -f2 || echo missing)
-            PROP=$(adb shell getprop qemu.camera.back 2>/dev/null | tr -d '\r' || true)
-            HITS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || echo 0)
-            echo "RESULT hw.camera.back=$HW"
-            echo "RESULT qemu.camera.back=${PROP:-unset}"
-            echo "RESULT dumpsys_virtualscene_hits=$HITS"
-            echo "RESULT_LINE hw=$HW prop=${PROP:-unset} hits=$HITS" | tee -a boot-diag/report.txt
+          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+          script: bash e2e/boot-diag-report.sh
       - name: Upload boot-diag
         if: always()
         uses: actions/upload-artifact@v4
@@ -121,3 +76,4 @@ jobs:
           name: boot-diag-${{ inputs.attempt }}
           path: boot-diag/
           retention-days: 7
+          if-no-files-found: warn

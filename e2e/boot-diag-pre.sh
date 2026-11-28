@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-emulator patch for boot_only diag (Papa 19:05).
+# Pre-emulator patch for boot_only diag.
 # Must be a single-file script: android-emulator-runner runs each YAML line as a separate sh -c.
 set -euo pipefail
 
@@ -24,9 +24,9 @@ sed -i '/^hw\.camera\.back=/d' "$CFG"
 sed -i '/^hw\.camera\.front=/d' "$CFG"
 sed -i '/^hw\.gpu\.mode=/d' "$CFG"
 sed -i '/^hw\.gpu\.enabled=/d' "$CFG"
-# Option C (diag #2): force camera + GPU in config.ini (not only CLI).
+# Diag #3 (Papa 19:58): camera virtualscene + GPU swangle_indirect (pas angle_indirect).
 echo 'hw.camera.back=virtualscene' >> "$CFG"
 echo 'hw.camera.front=emulated' >> "$CFG"
 echo 'hw.gpu.enabled=yes' >> "$CFG"
-echo 'hw.gpu.mode=angle_indirect' >> "$CFG"
+echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
 echo "pre-emu PATCHED: $(grep -E 'hw\.camera|hw\.gpu' "$CFG" | tr '\n' ' ')"
