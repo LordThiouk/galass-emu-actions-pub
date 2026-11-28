@@ -293,14 +293,32 @@ if logcat_has_fatal "$DRIVER_PKG"; then
 fi
 
 # ================================================================== L5 KYC admin
-# Admin approve is web-only (admin/driver/verification-approve/{id}) — no public API.
-# Without ADMIN_SESSION / helper secret, mark FAIL with explicit gap (no invention).
+# Staging helper: POST /api/e2e/kyc/{pending|approve}/{id} (APP_ENV=staging + E2E_ROUTES).
+# Remise « en attente » avant chaque essai, puis approve. DRIVER_ID lot ≥ 900000 (ex. 900323).
 if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:-}" ]; then
+  approve_url="${GALASS_E2E_ADMIN_APPROVE_URL%/}"
+  case "$approve_url" in
+    */[0-9][0-9][0-9][0-9][0-9][0-9]*) ;; # déjà …/approve/900323
+    *) approve_url="${approve_url}/${DRIVER_ID}" ;;
+  esac
+  pending_url="${approve_url/\/approve\//\/pending\/}"
+  if [ "$pending_url" = "$approve_url" ]; then
+    pending_url="${approve_url%/approve*}/pending/${DRIVER_ID}"
+  fi
+
+  pend_code=$(curl -sS -o "$OUT/kyc-pending.json" -w "%{http_code}" \
+    -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
+    -H "dev-token: ${DEV_TOKEN}" \
+    -H "Accept: application/json" \
+    "${pending_url}" || echo 000)
+  log "L5 pending HTTP $pend_code → $pending_url"
+
   code=$(curl -sS -o "$OUT/kyc-approve.json" -w "%{http_code}" \
     -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
     -H "dev-token: ${DEV_TOKEN}" \
-    "${GALASS_E2E_ADMIN_APPROVE_URL}" || echo 000)
-  if [ "$code" = "200" ] || [ "$code" = "302" ]; then
+    -H "Accept: application/json" \
+    "${approve_url}" || echo 000)
+  if [ "$code" = "200" ]; then
     launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
     try_tap "$DRIVER_PKG" "Actualiser" "Rafraîchir" "Profil" || true
     sleep 3
@@ -309,11 +327,11 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     try_tap "$RIDER_PKG" "Profil" "inscription" || true
     cap lot-rider-kyc-refresh L5b-lot-rider-kyc-refresh "$RIDER_PKG" 20
   else
-    mark lot-kyc-refresh FAIL "admin approve HTTP $code"
+    mark lot-kyc-refresh FAIL "admin approve HTTP $code (pending was $pend_code)"
     mark lot-rider-kyc-refresh FAIL "skipped: admin approve failed"
   fi
 else
-  mark lot-kyc-refresh FAIL "no public API: admin verification-approve is web-only; set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN or add staging helper"
+  mark lot-kyc-refresh FAIL "set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN (staging /api/e2e/kyc/approve/{id})"
   mark lot-rider-kyc-refresh FAIL "blocked on lot-kyc-refresh (admin API gap)"
 fi
 

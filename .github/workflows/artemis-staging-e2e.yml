@@ -77,6 +77,9 @@ jobs:
       RIDER_TOKEN: ${{ secrets.GALASS_E2E_RIDER_TOKEN }}
       DRIVER_TOKEN: ${{ secrets.GALASS_E2E_DRIVER_TOKEN }}
       DEV_TOKEN: ${{ secrets.GALASS_E2E_DEV_TOKEN }}
+      # Lot L5 KYC admin helper (staging only) — Papa owns token/secret creation.
+      GALASS_E2E_ADMIN_APPROVE_URL: ${{ secrets.GALASS_E2E_ADMIN_APPROVE_URL }}
+      GALASS_E2E_ADMIN_TOKEN: ${{ secrets.GALASS_E2E_ADMIN_TOKEN }}
       OPENCODE_VERSION: "1.19.4"
       OPENCODE_DISABLE_AUTOUPDATE: "1"
       ARTEMIS_DISABLE: "1"
