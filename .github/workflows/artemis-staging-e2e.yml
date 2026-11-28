@@ -104,43 +104,10 @@ jobs:
             -no-boot-anim
             -camera-back virtualscene
             -no-snapshot
-          pre-emulator-launch-script: |
-            set -euo pipefail
-            AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
-            CFG="$AVD/config.ini"
-            echo "boot_only pre-emu CFG=$CFG exists=$([ -f "$CFG" ] && echo yes || echo no)"
-            if [ -f "$CFG" ]; then
-              sed -i '/^hw\.camera\.back=/d' "$CFG"
-              sed -i '/^hw\.camera\.front=/d' "$CFG"
-              echo 'hw.camera.back=virtualscene' >> "$CFG"
-              echo 'hw.camera.front=emulated' >> "$CFG"
-              echo "pre-emu PATCHED: $(grep hw.camera "$CFG" | tr '\n' ' ')"
-            else
-              echo "pre-emu NO CFG yet"
-            fi
-          script: |
-            set -euo pipefail
-            mkdir -p boot-diag
-            AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
-            {
-              echo "mode=boot_only"
-              echo "requested_gpu=angle_indirect"
-              echo "requested_camera_back=virtualscene"
-              echo "patch_config_ini=true"
-              date -u +"boot_finished_utc=%Y-%m-%dT%H:%M:%SZ"
-              echo "--- config.ini hw.camera/gpu ---"
-              grep -E 'hw\.camera|hw\.gpu' "$AVD/config.ini" || true
-              echo "--- getprop ---"
-              adb shell getprop | grep -iE 'camera|qemu.camera|gpu|egl|gltransport' || true
-              echo "--- dumpsys media.camera (head) ---"
-              adb shell dumpsys media.camera 2>/dev/null | head -100 || echo failed
-              HITS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || echo 0)
-              HW=$(grep '^hw.camera.back=' "$AVD/config.ini" 2>/dev/null | cut -d= -f2- || echo missing)
-              PROP=$(adb shell getprop qemu.camera.back 2>/dev/null | tr -d '\r' || true)
-              echo "RESULT hw.camera.back=$HW"
-              echo "RESULT qemu.camera.back=${PROP:-unset}"
-              echo "RESULT dumpsys_virtualscene_hits=$HITS"
-            } | tee boot-diag/report.txt
+          # IMPORTANT: android-emulator-runner exécute CHAQUE ligne YAML en `sh -c` isolé.
+          # Les blocs multilignes (if/fi, {…}) cassent → scripts .sh (diag #1 FAIL exit 2).
+          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+          script: bash e2e/boot-diag-report.sh
       - name: Upload boot-diag
         if: always()
         uses: actions/upload-artifact@v4
