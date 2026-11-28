@@ -293,12 +293,13 @@ if logcat_has_fatal "$DRIVER_PKG"; then
 fi
 
 # ================================================================== L5 KYC admin
-# Staging helper: POST /api/e2e/kyc/{pending|approve}/{id} (APP_ENV=staging + E2E_ROUTES).
-# Remise « en attente » avant chaque essai, puis approve. DRIVER_ID lot ≥ 900000 (ex. 900323).
+# Helper POST /api/e2e/kyc/{pending|approve}/{id} (E2E_ROUTES + host gate on backend).
+# Remise « en attente » avant chaque essai, puis approve. DRIVER_ID lot ≥ 900000.
+# Never log URL/token; ::add-mask:: BEFORE any use. No curl -v / set -x.
 if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:-}" ]; then
   approve_url="${GALASS_E2E_ADMIN_APPROVE_URL%/}"
   case "$approve_url" in
-    */[0-9][0-9][0-9][0-9][0-9][0-9]*) ;; # déjà …/approve/900323
+    */[0-9][0-9][0-9][0-9][0-9][0-9]*) ;; # déjà …/approve/<id>
     *) approve_url="${approve_url}/${DRIVER_ID}" ;;
   esac
   pending_url="${approve_url/\/approve\//\/pending\/}"
@@ -306,18 +307,27 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     pending_url="${approve_url%/approve*}/pending/${DRIVER_ID}"
   fi
 
+  # Mask secrets/URLs before curl or logs (GHA redacts subsequent output).
+  printf '%s\n' "::add-mask::${GALASS_E2E_ADMIN_TOKEN}"
+  printf '%s\n' "::add-mask::${GALASS_E2E_ADMIN_APPROVE_URL}"
+  printf '%s\n' "::add-mask::${approve_url}"
+  printf '%s\n' "::add-mask::${pending_url}"
+
   pend_code=$(curl -sS -o "$OUT/kyc-pending.json" -w "%{http_code}" \
     -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
     -H "dev-token: ${DEV_TOKEN}" \
     -H "Accept: application/json" \
-    "${pending_url}" || echo 000)
-  log "L5 pending HTTP $pend_code → $pending_url"
+    "${pending_url}" 2>/dev/null || true)
+  : "${pend_code:=000}"
+  log "L5 pending HTTP $pend_code"
 
   code=$(curl -sS -o "$OUT/kyc-approve.json" -w "%{http_code}" \
     -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
     -H "dev-token: ${DEV_TOKEN}" \
     -H "Accept: application/json" \
-    "${approve_url}" || echo 000)
+    "${approve_url}" 2>/dev/null || true)
+  : "${code:=000}"
+  log "L5 approve HTTP $code"
   if [ "$code" = "200" ]; then
     launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
     try_tap "$DRIVER_PKG" "Actualiser" "Rafraîchir" "Profil" || true
@@ -331,7 +341,7 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     mark lot-rider-kyc-refresh FAIL "skipped: admin approve failed"
   fi
 else
-  mark lot-kyc-refresh FAIL "set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN (staging /api/e2e/kyc/approve/{id})"
+  mark lot-kyc-refresh FAIL "set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN (staging helper)"
   mark lot-rider-kyc-refresh FAIL "blocked on lot-kyc-refresh (admin API gap)"
 fi
 
