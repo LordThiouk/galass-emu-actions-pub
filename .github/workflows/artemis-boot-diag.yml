@@ -1,0 +1,79 @@
+name: artemis-boot-diag
+
+# Boot seul — camera/GPU preuves, aucun scénario UI / APK.
+# IMPORTANT: android-emulator-runner exécute CHAQUE ligne YAML en `sh -c` isolé
+# → scripts e2e/boot-diag-*.sh (pas de if/fi multiligne inline).
+on:
+  workflow_dispatch:
+    inputs:
+      attempt:
+        description: "Numéro de tentative diag (1|2|3)"
+        default: "3"
+        type: string
+      gpu:
+        description: "Option -gpu (swangle_indirect|angle_indirect|swiftshader_indirect|auto)"
+        default: "swangle_indirect"
+        type: string
+      camera_back:
+        description: "Option -camera-back"
+        default: "virtualscene"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artemis-boot-diag
+  cancel-in-progress: false
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Libérer disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Licences Android
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SDKM" --licenses > /dev/null || true
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Boot diag (pas de scénario UI)
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096
+          cores: 2
+          disable-animations: true
+          emulator-options: >-
+            -no-window
+            -gpu ${{ inputs.gpu }}
+            -noaudio
+            -no-boot-anim
+            -camera-back ${{ inputs.camera_back }}
+            -no-snapshot
+          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+          script: bash e2e/boot-diag-report.sh
+      - name: Upload boot-diag
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-diag-${{ inputs.attempt }}
+          path: boot-diag/
+          retention-days: 7
+          if-no-files-found: warn
