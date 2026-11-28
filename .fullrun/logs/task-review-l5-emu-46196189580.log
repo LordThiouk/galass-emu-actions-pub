@@ -1,0 +1,180 @@
+
+> build · deepseek-v4.1-flash-free
+
+I'll read the prompt file first.
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && ls -la && git status && git branch -a && git log --oneline -10
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 36
+drwxr-xr-x 8 runner runner 4096 Nov 28 22:20 .
+drwxr-xr-x 5 runner runner 4096 Nov 28 22:20 ..
+drwxr-xr-x 7 runner runner 4096 Nov 28 22:21 .git
+drwxr-xr-x 3 runner runner 4096 Nov 28 22:20 .github
+-rw-r--r-- 1 runner runner  499 Nov 28 22:20 .gitignore
+drwxr-xr-x 3 runner runner 4096 Nov 28 22:20 MEMORY
+drwxr-xr-x 4 runner runner 4096 Nov 28 22:20 e2e
+drwxr-xr-x 2 runner runner 4096 Nov 28 22:20 goldens
+drwxr-xr-x 3 runner runner 4096 Nov 28 22:20 vendor
+On branch cursor/e2e-lot-l5-admin-wire-e410
+Your branch is up to date with 'origin/cursor/e2e-lot-l5-admin-wire-e410'.
+
+nothing to commit, working tree clean
+* cursor/e2e-lot-l5-admin-wire-e410
+  remotes/origin/cursor/artemis-2lanes-e410
+  remotes/origin/cursor/artemis-boot-diag-clean-e410
+  remotes/origin/cursor/artemis-boot-diag-e410
+  remotes/origin/cursor/artemis-build-log-tail-e410
+  remotes/origin/cursor/artemis-f427-pusher-e410
+  remotes/origin/cursor/artemis-flutter-3501-e410
+  remotes/origin/cursor/artemis-ms-close-b7-ids-e410
+  remotes/origin/cursor/artemis-visible-markers-e410
+  remotes/origin/cursor/b7-offer-accept-before-expiry-e410
+  remotes/origin/cursor/e2e-high-test-ids-e410
+  remotes/origin/cursor/e2e-lot-l5-admin-wire-e410
+  remotes/origin/feat/multistop-e2e-2026-11-15
+  remotes/origin/feat/multistop-rider-close-2026-11-20
+  remotes/origin/fix/e2e-artemis-hang
+  remotes/origin/fix/e2e-harness-wip
+  remotes/origin/fix/e2e-offer-flow
+  remotes/origin/fix/e2e-smoke-log
+  remotes/origin/fix/e2e-vision-chain
+  remotes/origin/fix/real-places
+  remotes/origin/fix/staging-http-guard
+  remotes/origin/fullrun-logs/e3-forge-artemis-lot-scenario-46134659654
+  remotes/origin/fullrun-logs/sot-serena-emu2-46115852820
+  remotes/origin/main
+581574c docs: prompt Task revue sécu mask L5 admin
+5911f08 fix(artemis): mask L5 admin URL/token before use; quiet curl journal
+3c3a3cc ci(artemis): wire L5 admin KYC secrets + pending-before-approve in lot_flow
+2c5556d fix(artemis): harnais lot — no-prod LOG_RC, ANR calm, virtualscene, G1
+133b6c7 fix(artemis): aligner test_deadlines sur step E2E scenario
+adc946b fix(artemis): tests harnais isolés de SCENARIO=lot (job env)
+e1f2702 feat(artemis): scénario lot (P0_LOT) + G1 lane A + virtualscene
+8ed2184 ci(artemis): 2 lanes isolées (lane a|b, concurrency + comptes >900000)
+c768705 docs(isa): état réel post-E1 — marqueurs Driver visibles, ISC-EMU 0/4
+6f8dba0 fix(artemis): ancre Medina/Fann sur marqueurs Driver stop (anti-generic B2)
+
+$ git diff --stat origin/main...HEAD && echo "---FILES---" && git diff --name-only origin/main...HEAD
+.github/workflows/artemis-staging-e2e.yml          | 157 +++++++-
+ .github/workflows/golden-diff.yml                  | 147 +++++++
+ .github/workflows/stop-confirm-probe.yml           | 146 +++++++
+ .../ISA.md                                         | 127 ++++++
+ e2e/LOT_L6_GAPS.md                                 |  23 ++
+ e2e/api_flow.py                                    |  68 +++-
+ e2e/b3_order.py                                    |  77 ++++
+ e2e/ci-opencode-run.sh                             |  17 +-
+ e2e/compose_order.py                               | 104 +++++
+ e2e/lot_flow.sh                                    | 370 ++++++++++++++++++
+ e2e/probe_close_rides.py                           |  43 +++
+ e2e/probe_stop_confirm.sh                          |  83 ++++
+ e2e/report.py                                      |  50 ++-
+ e2e/review-l5-admin-mask.md                        |  23 ++
+ e2e/run.sh                                         | 319 ++++++++++-----
+ e2e/tests/test_ci_direct_harness.py                |  12 +-
+ e2e/tests/test_crash_recovery.py                   |  13 +-
+ e2e/tests/test_diag_driver_assign.py               |  12 +
+ e2e/tests/test_driver_open_ride_via_card.py        | 124 ++++++
+ e2e/tests/test_l5_admin_mask.sh                    |  94 +++++
+ e2e/tests/test_markers.py                          | 161 ++++----
+ e2e/tests/test_offer_window.py                     | 129 +++++++
+ e2e/tests/test_p0_lot.py                           |  63 +++
+ e2e/tests/test_report.py                           |  52 ++-
+ e2e/tests/test_smoke_log.py                        |  57 ++-
+ e2e/tests/test_stop_confirm_ui.py                  | 138 +++++++
+ e2e/tests/test_stop_diag_markers.py                | 428 +++++++++++++++++++++
+ e2e/tests/test_stop_logcat.py                      | 136 +++++++
+ e2e/tests/test_stop_prime_order.py                 | 102 +++++
+ e2e/tests/test_stop_prime_real_coords.py           |  73 ++++
+ e2e/ui.sh                                          | 383 ++++++++++++++++++
+ goldens/README.md                                  | 138 +++++++
+ goldens/board.py                                   | 180 +++++++++
+ goldens/gate.sh                                    | 179 +++++++++
+ 34 files changed, 3987 insertions(+), 241 deletions(-)
+---FILES---
+.github/workflows/artemis-staging-e2e.yml
+.github/workflows/golden-diff.yml
+.github/workflows/stop-confirm-probe.yml
+MEMORY/WORK/20261123-galass-emu-golden-anti-regression/ISA.md
+e2e/LOT_L6_GAPS.md
+e2e/api_flow.py
+e2e/b3_order.py
+e2e/ci-opencode-run.sh
+e2e/compose_order.py
+e2e/lot_flow.sh
+e2e/probe_close_rides.py
+e2e/probe_stop_confirm.sh
+e2e/report.py
+e2e/review-l5-admin-mask.md
+e2e/run.sh
+e2e/tests/test_ci_direct_harness.py
+e2e/tests/test_crash_recovery.py
+e2e/tests/test_diag_driver_assign.py
+e2e/tests/test_driver_open_ride_via_card.py
+e2e/tests/test_l5_admin_mask.sh
+e2e/tests/test_markers.py
+e2e/tests/test_offer_window.py
+e2e/tests/test_p0_lot.py
+e2e/tests/test_report.py
+e2e/tests/test_smoke_log.py
+e2e/tests/test_stop_confirm_ui.py
+e2e/tests/test_stop_diag_markers.py
+e2e/tests/test_stop_logcat.py
+e2e/tests/test_stop_prime_order.py
+e2e/tests/test_stop_prime_real_coords.py
+e2e/ui.sh
+goldens/README.md
+goldens/board.py
+goldens/gate.sh
+
+→ Read e2e/lot_flow.sh
+→ Read e2e/tests/test_l5_admin_mask.sh
+
+$ grep -n 'GALASS_E2E_ADMIN\|add-mask\|ADMIN_APPROVE\|ADMIN_TOKEN\|L5\|kyc' .github/workflows/artemis-staging-e2e.yml
+80:      # Lot L5 KYC admin helper (staging only) — Papa owns token/secret creation.
+81:      GALASS_E2E_ADMIN_APPROVE_URL: ${{ secrets.GALASS_E2E_ADMIN_APPROVE_URL }}
+82:      GALASS_E2E_ADMIN_TOKEN: ${{ secrets.GALASS_E2E_ADMIN_TOKEN }}
+95:          h="${BASE#*://}"; h="${h%%[:/]*}"; echo "::add-mask::$h"
+
+→ Read .github/workflows/artemis-staging-e2e.yml [offset=60, limit=70]
+
+$ bash e2e/tests/test_l5_admin_mask.sh; echo "RC=$?"
+PASS: journal grep(host/token)=0 ; ::add-mask:: before use ; lot_flow quiet
+JOURNAL=/home/runner/work/_temp/oc-agent/l5-mask-proof-4059/run.log
+0
+RC=0
+
+$ grep -rnE 'https?://[A-Za-z0-9._-]+' e2e/lot_flow.sh e2e/tests/test_l5_admin_mask.sh .github/workflows/artemis-staging-e2e.yml | grep -vE 'galassapp\.com|example\.(com|org)|\.invalid|localhost|127\.0\.0\.1' || echo "NO_OTHER_URLS"
+NO_OTHER_URLS
+
+$ echo "=== scoped files: galassapp/staging/secret-like ==="; grep -rniE 'galassapp|staging\.|prod\.|api[._-]?key|secret|password|bearer [A-Za-z0-9]' e2e/lot_flow.sh e2e/tests/test_l5_admin_mask.sh .github/workflows/artemis-staging-e2e.yml || echo NONE; echo "=== repo-wide real host leak check ==="; grep -rniE 'galassapp\.com' --include='*.sh' --include='*.yml' --include='*.yaml' --include='*.py' --include='*.md' . | grep -vE 'ne doit pas|no.prod|prod_hits|galassapp\.com in|galassapp\.com\)|prod' | head -20 || true
+=== scoped files: galassapp/staging/secret-like ===
+e2e/lot_flow.sh:310:  # Mask secrets/URLs before curl or logs (GHA redacts subsequent output).
+e2e/lot_flow.sh:362:  0) mark no-prod-calls PASS "0 galassapp.com in logcat ($(printf '%s' "$LOG_OUT" | tr '\n' ' '))" ;;
+e2e/lot_flow.sh:363:  3) mark no-prod-calls FAIL "galassapp.com in logcat: $(printf '%s' "$LOG_OUT" | tr '\n' ' ')" ;;
+e2e/tests/test_l5_admin_mask.sh:3:# Uses a synthetic host marker only — never real staging secrets.
+e2e/tests/test_l5_admin_mask.sh:54:# Journal must not contain host, path tokens, or bearer plaintext.
+.github/workflows/artemis-staging-e2e.yml:65:      BASE: ${{ secrets.GALASS_STAGING_URL }}
+.github/workflows/artemis-staging-e2e.yml:77:      RIDER_TOKEN: ${{ secrets.GALASS_E2E_RIDER_TOKEN }}
+.github/workflows/artemis-staging-e2e.yml:78:      DRIVER_TOKEN: ${{ secrets.GALASS_E2E_DRIVER_TOKEN }}
+.github/workflows/artemis-staging-e2e.yml:79:      DEV_TOKEN: ${{ secrets.GALASS_E2E_DEV_TOKEN }}
+.github/workflows/artemis-staging-e2e.yml:80:      # Lot L5 KYC admin helper (staging only) — Papa owns token/secret creation.
+.github/workflows/artemis-staging-e2e.yml:81:      GALASS_E2E_ADMIN_APPROVE_URL: ${{ secrets.GALASS_E2E_ADMIN_APPROVE_URL }}
+.github/workflows/artemis-staging-e2e.yml:82:      GALASS_E2E_ADMIN_TOKEN: ${{ secrets.GALASS_E2E_ADMIN_TOKEN }}
+.github/workflows/artemis-staging-e2e.yml:94:          case "$BASE" in *galassapp.com*) echo "BASE ne doit pas être la prod"; exit 1;; esac
+.github/workflows/artemis-staging-e2e.yml:109:        with: {repository: LordThiouk/Galass_Rider, ref: "${{ inputs.rider_ref }}", token: "${{ secrets.GALASS_REPO_TOKEN }}", path: src/rider, persist-credentials: false}
+.github/workflows/artemis-staging-e2e.yml:111:        with: {repository: LordThiouk/Galass_Driver, ref: "${{ inputs.driver_ref }}", token: "${{ secrets.GALASS_REPO_TOKEN }}", path: src/driver, persist-credentials: false}
+.github/workflows/artemis-staging-e2e.yml:129:        env: {KS: "${{ secrets.DEBUG_KEYSTORE_B64 }}"}
+.github/workflows/artemis-staging-e2e.yml:160:                  sc.storePassword = 'android'
+.github/workflows/artemis-staging-e2e.yml:162:                  sc.keyPassword = 'android'
+.github/workflows/artemis-staging-e2e.yml:365:        env: {PASS: "${{ secrets.E2E_ARCHIVE_PASS }}"}
+=== repo-wide real host leak check ===
+./e2e/probe_close_rides.py:15:if reason or "galassapp.com" in BASE:
+./e2e/tests/test_base_guard.py:10:        "https://192.162.69.113.galassapp.com", "http://other.example:8080", "http://example.com",
+./e2e/tests/test_base_guard.py:11:        "https://galassapp.com", "https://staging.galassapp.com", "https://GalassApp.com/api",
+./e2e/tests/test_markers.py:878:        fh.write("D/Ok( 1): GET https://galassapp.com/api/ride " + "x" * 300 + "\n")
+./e2e/tests/test_markers.py:1068:    assert check_base("https://staging.galassapp.com") is not None
+./e2e/api_flow.py:20:# check on "galassapp.com" missed http:// and every lookalike host.
+./e2e/api_flow.py:30:if "galassapp.com" in BASE:
+./e2e/base_guard.py:18:    if "galassapp.com" in base.lower():
+
