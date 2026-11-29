@@ -47,7 +47,9 @@ JWT_HEAD = _b64('{"alg":"HS256"}')
 JWT = ".".join([JWT_HEAD, _b64('{"sub":"%s"}' % rnd(8)), _b64(rnd(16))])
 BEARER, BASIC = rnd(16), _b64("%s:%s" % (rnd(8), rnd(8)))
 RT, PW, SK = rnd(12), rnd(10), "sk-live-" + rnd(16)
-CS, FCM, REMEMBER, GKEY = rnd(12), "fZ:APA91b-" + rnd(10), rnd(6), "AIzaSy" + rnd(10)
+# REMEMBER keeps a letter: all-digit `*_token` values are counters by design (_is_counter),
+# so a random 6-hex value of only digits (~6 %) made this test flaky (essai 10).
+CS, FCM, REMEMBER, GKEY = rnd(12), "fZ:APA91b-" + rnd(10), "f" + rnd(5), "AIzaSy" + rnd(10)
 
 SECRETS = [
     ("Authorization: Bearer " + BEARER, [BEARER]),
