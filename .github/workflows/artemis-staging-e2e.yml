@@ -257,6 +257,8 @@ jobs:
           for a in rider driver; do
             (cd src/$a && flutter pub get >/dev/null && flutter build apk --debug --dart-define=API_BASE_URL="$BASE" 2>&1 | tail -n 15; test -f build/app/outputs/flutter-apk/app-debug.apk && (unzip -p build/app/outputs/flutter-apk/app-debug.apk "META-INF/*.RSA" 2>/dev/null | openssl pkcs7 -inform DER -print_certs 2>/dev/null | openssl x509 -noout -fingerprint -sha1 || true))
             mkdir -p apk/$a && cp src/$a/build/app/outputs/flutter-apk/app-debug.apk apk/$a/
+            # Essai 11 : OOM « Java heap space » au 2e build (Driver) — le daemon Gradle du Rider restait vivant.
+            pkill -f GradleDaemon || true; pkill -f KotlinCompileDaemon || true; sleep 3
           done
           rm -rf src
       - name: Vérifier la signature des APK (apksigner)
