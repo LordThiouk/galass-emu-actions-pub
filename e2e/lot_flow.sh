@@ -58,6 +58,36 @@ flush_results() {
 
 # Helpers mirrored from run.sh (lot must not source run.sh — that would load P0_DEFAULT).
 try_tap() { local pkg="$1"; shift; tap_when "$pkg" "$@"; }
+# Le badge photo de l'écran « Modifier le profil » est une icône SANS texte (GestureDetector
+# + Icons.add_a_photo_outlined) : aucun libellé à matcher. On prend, dans le dump, le nœud
+# cliquable carré d'environ 40 dp (~105 px à 420 dpi) le plus haut sur l'écran, hors barre d'état.
+tap_photo_badge() {
+  local pkg="$1" xy
+  ui_xml || return 4
+  xy=$("$PY" - "$UI_XML_PATH" <<'PYB'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+best = None
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    n = m.group(0)
+    if 'clickable="true"' not in n:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    w, h = x2 - x1, y2 - y1
+    if abs(w - h) <= 6 and 80 <= w <= 140 and y1 > 260:
+        if best is None or y1 < best[1]:
+            best = ((x1 + x2) // 2, y1, (y1 + y2) // 2)
+if best:
+    print(best[0], best[2])
+PYB
+)
+  [ -n "$xy" ] || { log "tap_photo_badge: badge photo introuvable"; return 1; }
+  adb shell input tap $xy
+  sleep 2
+}
 launch() { adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 wait_fg() {
   local pkg="$1" tmo="${2:-45}" t0=$SECONDS
@@ -129,11 +159,11 @@ P0_CSV="$(echo $P0_POINTS | tr ' ' ',')"
 
 MARK_lot_rider_camera_ok='+Prendre une photo|+Caméra|+photo|-FATAL'
 MARK_lot_rider_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
-MARK_lot_driver_camera_profile='+Prendre une photo|+Profil|+photo'
-MARK_lot_driver_camera_permit='+Prendre une photo|+permis|+KYC|+document'
-MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule'
+MARK_lot_driver_camera_profile='+Prendre une photo|+Profil|+photo|-Envoyer le code'
+MARK_lot_driver_camera_permit='+Prendre une photo|+permis|+KYC|+document|-Envoyer le code'
+MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule|-Envoyer le code'
 MARK_lot_driver_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
-MARK_lot_kyc_refresh='+vérifi|+KYC|+déjà vérifi|+En ligne'
+MARK_lot_kyc_refresh='+vérifi|+KYC|+déjà vérifi|+En ligne|-Envoyer le code'
 MARK_lot_rider_kyc_refresh='+Profil|+Complét|+inscription|+vérifi'
 
 write_flags() { :; }
@@ -311,8 +341,10 @@ grant_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 # Navigate: Menu → Profil (best-effort FR strings)
 try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
-try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
+try_tap "$RIDER_PKG" "Profil" || true
+try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
+tap_photo_badge "$RIDER_PKG" || true
+try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 cap lot-rider-camera-ok L1-lot-rider-camera-ok "$RIDER_PKG" 25
 if logcat_has_fatal "$RIDER_PKG" "$L1_OFF"; then
   mark lot-rider-camera-ok FAIL "FATAL in logcat after L1"
@@ -326,8 +358,10 @@ L2_OFF=$(logcat_offset)
 revoke_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
-try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
+try_tap "$RIDER_PKG" "Profil" || true
+try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
+tap_photo_badge "$RIDER_PKG" || true
+try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 # System permission dialog: Deny
 try_tap "$RIDER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
 cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
