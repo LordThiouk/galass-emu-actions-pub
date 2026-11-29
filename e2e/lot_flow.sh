@@ -183,25 +183,49 @@ if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]
 fi
 mark emulator-boot PASS "$(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 
-# virtualscene : qemu.camera.back reste souvent unset (mécanisme distinct de "emulated").
-# Preuve réelle = AVD config.ini hw.camera.back=virtualscene ET/OU dumpsys media.camera.
-AVD_CFG="${ANDROID_AVD_HOME:-$HOME/.android}/avd/${AVD_NAME:-test}.avd/config.ini"
+# virtualscene (Papa 07:42 essai 6) :
+# - ANDROID_AVD_HOME vaut déjà .../avd → AVD_CFG = $ANDROID_AVD_HOME/test.avd/config.ini (pas /avd/avd/).
+# - Preuve = config.ini hw.camera.back=virtualscene ET cmdline -camera-back virtualscene.
+# - dumpsys = informatif seulement (Boot-diag #3 : indicateur inutile pour bloquer).
+if [ -n "${ANDROID_AVD_HOME:-}" ]; then
+  AVD_CFG="${ANDROID_AVD_HOME}/${AVD_NAME:-test}.avd/config.ini"
+else
+  AVD_CFG="$HOME/.android/avd/${AVD_NAME:-test}.avd/config.ini"
+fi
+log "camera: AVD_CFG='$AVD_CFG'"
 HW_CAM=""
 if [ -f "$AVD_CFG" ]; then
   HW_CAM=$(grep -E '^hw\.camera\.back=' "$AVD_CFG" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)
+else
+  log "camera: config.ini absent — ls AVD dir:"
+  AVD_DIR=$(dirname "$AVD_CFG")
+  ls -la "$(dirname "$AVD_DIR")" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
+  ls -la "$AVD_DIR" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
 fi
+# Preuve CLI : args du process émulateur (lancement a reçu -camera-back virtualscene).
+EMU_ARGS=$(ps -ww -eo args= 2>/dev/null | grep -E '[e]mulator .*-avd |[e]mulator .*-port ' | head -1 || true)
+CLI_CAM="missing"
+if printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+virtualscene'; then
+  CLI_CAM="virtualscene"
+elif printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+none'; then
+  CLI_CAM="none"
+elif printf '%s' "$EMU_ARGS" | grep -q -- '-camera-back'; then
+  CLI_CAM=$(printf '%s' "$EMU_ARGS" | sed -n 's/.*-camera-back[[:space:]]\+\([^[:space:]]*\).*/\1/p' | head -1)
+  CLI_CAM="${CLI_CAM:-other}"
+fi
+log "camera: emu_args_snippet='$(printf '%s' "$EMU_ARGS" | tr '\n' ' ' | cut -c1-220)'"
 CAM_PROP=$(adb shell getprop qemu.camera.back 2>/dev/null | tr -d '\r' || true)
 DUMP_VS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || true)
-log "camera: hw.camera.back='${HW_CAM:-missing}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0}"
-if [ "${HW_CAM:-}" = "virtualscene" ] || [ "${DUMP_VS:-0}" -ge 1 ]; then
-  mark lot-camera-backend PASS "virtualscene active (hw='${HW_CAM:-?}' dumpsys=${DUMP_VS:-0})"
-elif [ "${CAM_PROP:-}" = "none" ]; then
+log "camera: hw.camera.back='${HW_CAM:-missing}' cli_camera_back='${CLI_CAM}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0} (dumpsys informatif)"
+if [ "${HW_CAM:-}" = "virtualscene" ] && [ "${CLI_CAM}" = "virtualscene" ]; then
+  mark lot-camera-backend PASS "virtualscene proven (config.ini + cli -camera-back; dumpsys=${DUMP_VS:-0} info)"
+elif [ "${CLI_CAM}" = "none" ] || [ "${HW_CAM:-}" = "none" ]; then
   mark lot-camera-backend FAIL "camera-back=none — virtualscene inactive; STOP before retries"
   flush_results
   "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
   exit 1
 else
-  mark lot-camera-backend FAIL "virtualscene not proven (hw='${HW_CAM:-missing}' prop='${CAM_PROP:-unset}' dumpsys=0) — fail-fast"
+  mark lot-camera-backend FAIL "virtualscene not proven (hw='${HW_CAM:-missing}' cli='${CLI_CAM}') — fail-fast"
   flush_results
   "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
   exit 1
