@@ -321,6 +321,46 @@ def test_workflow_publishes_smoke_artifact():
     assert "staging-e2e-smoke-log" in body, body
     assert "e2e/smoke.log" in body, body
     assert "staging-e2e-evidence-encrypted" in body, "l'artefact chiffré doit rester"
+    assert "--rewrite-file e2e/smoke.log" in body, "sanitize avant upload smoke"
+    assert "collect-emu-evidence.sh" in body, "collecte always manquante"
+    assert "camera-diag" in body, "scénario camera-diag manquant"
+
+
+@case
+def test_staging_host_becomes_placeholder():
+    """Artefacts publics : l'hôte staging (env) → <STAGING>, pas le masquage GHA."""
+    fake_host = "staging.example.test:8080"
+    fake_url = "https://" + fake_host
+    os.environ["STAGING_HOST"] = fake_host
+    os.environ["BASE"] = fake_url
+    try:
+        from sanitize import sanitize, STAGING_PLACEHOLDER  # noqa: WPS433
+        line = f"POST {fake_url}/api/ride ok host={fake_host}"
+        out = sanitize(line)
+        assert fake_host not in out, out
+        assert fake_url not in out, out
+        assert STAGING_PLACEHOLDER in out, out
+    finally:
+        os.environ.pop("STAGING_HOST", None)
+        os.environ.pop("BASE", None)
+
+
+@case
+def test_rewrite_file_scrubs_smoke_log():
+    fake_host = "staging.example.test:9090"
+    os.environ["STAGING_HOST"] = fake_host
+    try:
+        from sanitize import rewrite_file, STAGING_PLACEHOLDER  # noqa: WPS433
+        with tempfile.NamedTemporaryFile("w+", delete=False, encoding="utf-8") as fh:
+            fh.write(f"hit {fake_host} once\n")
+            path = fh.name
+        assert rewrite_file(path) is True
+        body = open(path, encoding="utf-8").read()
+        assert fake_host not in body
+        assert STAGING_PLACEHOLDER in body
+        os.unlink(path)
+    finally:
+        os.environ.pop("STAGING_HOST", None)
 
 
 # ------------------------------------------------------------------ runner

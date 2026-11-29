@@ -510,7 +510,9 @@ cmd_run() {
   if [ "$eff" -gt 0 ]; then
     # Papa 10:20 : SCENARIO=lot → lot_flow.sh (P0_LOT) si présent. Sinon run.sh.
     HARNESS="e2e/run.sh"
-    if [ "${SCENARIO:-multistop}" = "lot" ] && [ -f e2e/lot_flow.sh ]; then
+    if [ "${SCENARIO:-multistop}" = "camera-diag" ] && [ -f e2e/camera-diag.sh ]; then
+      HARNESS="e2e/camera-diag.sh"
+    elif [ "${SCENARIO:-multistop}" = "lot" ] && [ -f e2e/lot_flow.sh ]; then
       HARNESS="e2e/lot_flow.sh"
     elif [ "${SCENARIO:-multistop}" = "lot" ]; then
       log "SCENARIO=lot mais e2e/lot_flow.sh absent — repli run.sh"

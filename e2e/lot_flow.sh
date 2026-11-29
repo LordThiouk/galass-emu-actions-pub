@@ -149,24 +149,32 @@ logcat_has_fatal() {
 # ------------------------------------------------------------------ preflight
 mark api-preflight PASS "lot scenario bootstrap"
 
+# apk-base-url : unzip (pas `strings` sur zip compressé) — Papa 10:39 / prompt unzip.
+STAGING_HOST="${STAGING_HOST:-${BASE#*://}}"
+STAGING_HOST="${STAGING_HOST%%/*}"
 for a in rider driver; do
   apk_var="APK_$(echo "$a" | tr '[:lower:]' '[:upper:]')"
   apk="${!apk_var}"
-  if [ -f "$apk" ] && strings "$apk" 2>/dev/null | grep -qF "${BASE#*://}"; then
-    mark "apk-base-url-$a" PASS "APK $a embeds staging"
+  if [ ! -f "$apk" ]; then
+    mark "apk-base-url-$a" FAIL "APK $a missing"
+    continue
+  fi
+  unzip_dir="$OUT/apk-unzip/$a"
+  mkdir -p "$unzip_dir"
+  if ! unzip -q -o "$apk" -d "$unzip_dir" 2>"$unzip_dir/unzip.err"; then
+    mark "apk-base-url-$a" FAIL "APK $a unzip failed"
+    continue
+  fi
+  if bash e2e/apk_embed_check.sh "$apk" "$STAGING_HOST" >"$unzip_dir/check.out" 2>&1; then
+    mark "apk-base-url-$a" PASS "APK $a embeds staging (unzip)"
   else
-    # soft: strings may miss; do not invent FAIL if APK exists
-    if [ -f "$apk" ]; then
-      mark "apk-base-url-$a" PASS "APK $a present (BASE check best-effort)"
-    else
-      mark "apk-base-url-$a" FAIL "APK $a missing"
-    fi
+    mark "apk-base-url-$a" FAIL "APK $a missing staging host or embeds prod (unzip)"
   fi
 done
 if [ "$(printf '%s\n' "${RESULTS[@]}" | grep -c '^apk-base-url-.*|FAIL|')" = "0" ]; then
-  mark apk-base-url PASS "Rider + Driver APK present"
+  mark apk-base-url PASS "Rider + Driver embed staging (unzip)"
 else
-  mark apk-base-url FAIL "at least one APK missing"
+  mark apk-base-url FAIL "at least one APK failed staging embed check"
 fi
 
 # ------------------------------------------------------------------- device

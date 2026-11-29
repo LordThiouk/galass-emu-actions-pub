@@ -23,12 +23,13 @@ on:
         default: "opencode/deepseek-v4.1-flash-free"
         type: string
       scenario:
-        description: "Scénario e2e : multistop (P0_DEFAULT) | lot (P0_LOT caméra/KYC)"
+        description: "Scénario e2e : multistop | lot | camera-diag (~10 min, Papa 10:39 — GO requis)"
         default: "multistop"
         type: choice
         options:
           - multistop
           - lot
+          - camera-diag
       harness_only:
         description: "true = job court tests harnais seulement (pas d'émulateur / Artemis)"
         default: false
@@ -100,8 +101,8 @@ jobs:
           case "${{ inputs.scenario }}-${{ inputs.lane }}" in
             multistop-a) echo "RIDER_ID=900106" >> "$GITHUB_ENV"; echo "DRIVER_ID=900023" >> "$GITHUB_ENV" ;;
             multistop-b) echo "RIDER_ID=900206" >> "$GITHUB_ENV"; echo "DRIVER_ID=900123" >> "$GITHUB_ENV" ;;
-            lot-a)       echo "RIDER_ID=900306" >> "$GITHUB_ENV"; echo "DRIVER_ID=900223" >> "$GITHUB_ENV" ;;
-            lot-b)       echo "RIDER_ID=900406" >> "$GITHUB_ENV"; echo "DRIVER_ID=900323" >> "$GITHUB_ENV" ;;
+            lot-a|camera-diag-a) echo "RIDER_ID=900306" >> "$GITHUB_ENV"; echo "DRIVER_ID=900223" >> "$GITHUB_ENV" ;;
+            lot-b|camera-diag-b) echo "RIDER_ID=900406" >> "$GITHUB_ENV"; echo "DRIVER_ID=900323" >> "$GITHUB_ENV" ;;
             *) echo "::error::combo scenario/lane inconnu"; exit 1 ;;
           esac
           echo "scenario=${{ inputs.scenario }} lane=${{ inputs.lane }}"
@@ -322,17 +323,42 @@ jobs:
           ram-size: 6144
           cores: 3
           disable-animations: true
-          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+          # Papa 04:40 : lot → G1 swangle_indirect ; camera-diag = même config essai 7 (Papa 10:39).
           # P0_DEFAULT / seuils inchangés — seul le backend GPU/caméra de l'AVD change.
           emulator-options: >-
             -no-window
-            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot' || inputs.scenario == 'camera-diag') && 'swangle_indirect' || 'swiftshader_indirect' }}
             -noaudio
             -no-boot-anim
-            -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }}
+            -camera-back ${{ (inputs.scenario == 'lot' || inputs.scenario == 'camera-diag') && 'virtualscene' || 'none' }}
             -no-snapshot
           pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
           script: bash e2e/ci-opencode-run.sh run
+
+      # Papa 10:39 : collectes même si le test échoue — ne font jamais échouer le job.
+      - name: Collecter preuves émulateur (logcat / crash / dumpsys)
+        if: always()
+        continue-on-error: true
+        env:
+          OUT: e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}
+          BASE: ${{ secrets.GALASS_STAGING_URL }}
+        run: |
+          export STAGING_HOST="${BASE#*://}"; STAGING_HOST="${STAGING_HOST%%/*}"
+          chmod +x e2e/collect-emu-evidence.sh
+          bash e2e/collect-emu-evidence.sh || true
+
+      - name: Sanitize artefacts publics (staging → <STAGING>)
+        if: always()
+        continue-on-error: true
+        env:
+          BASE: ${{ secrets.GALASS_STAGING_URL }}
+          OUT: e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}
+        run: |
+          export STAGING_HOST="${BASE#*://}"; STAGING_HOST="${STAGING_HOST%%/*}"
+          python3 e2e/sanitize.py --rewrite-file e2e/smoke.log || true
+          python3 e2e/sanitize.py --rewrite-tree "$OUT" || true
+          # Ne jamais uploader le dump APK unzip (peut contenir l'hôte en clair).
+          rm -rf "$OUT/apk-unzip" 2>/dev/null || true
 
       - name: Publier le diagnostic texte (non chiffré, sans captures)
         if: always()
@@ -340,11 +366,14 @@ jobs:
         with:
           name: staging-e2e-diag-text
           path: |
-            e2e-out/summary.md
-            e2e-out/report.json
-            e2e-out/ui/*.xml
-            e2e-out/diag/dbg-*.xml
-            e2e-out/diag/dbg-*.logcat
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/summary.md
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/report.json
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/ui/*.xml
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/diag/dbg-*.xml
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/diag/dbg-*.logcat
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/emu-evidence/**
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/logcat/**
+            e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}/emu/**
           retention-days: 7
           if-no-files-found: warn
 
@@ -352,7 +381,8 @@ jobs:
         if: always()
         env: {PASS: "${{ secrets.E2E_ARCHIVE_PASS }}"}
         run: |
-          mkdir -p e2e-out; tar czf ev.tgz e2e-out
+          OUT="e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}"
+          mkdir -p "$OUT"; tar czf ev.tgz "$OUT"
           printf '%s' "$PASS" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o evidence.tgz.gpg ev.tgz
           rm -f ev.tgz
       - uses: actions/upload-artifact@v4
@@ -365,8 +395,13 @@ jobs:
       - name: Résumé (PASS/FAIL seulement)
         if: always()
         run: |
+          OUT="e2e-out-${{ inputs.lane }}-${{ inputs.scenario }}"
           echo "## Verdict" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f e2e-out/verdict.txt ]; then head -n 20 e2e-out/verdict.txt >> "$GITHUB_STEP_SUMMARY"; else echo "FAIL" >> "$GITHUB_STEP_SUMMARY"; echo "verdict.txt absent" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "$OUT/verdict.txt" ]; then head -n 20 "$OUT/verdict.txt" >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f e2e-out/verdict.txt ]; then head -n 20 e2e-out/verdict.txt >> "$GITHUB_STEP_SUMMARY"
+          else echo "FAIL" >> "$GITHUB_STEP_SUMMARY"; echo "verdict.txt absent" >> "$GITHUB_STEP_SUMMARY"; fi
           echo >> "$GITHUB_STEP_SUMMARY"
           echo "| étape | résultat |" >> "$GITHUB_STEP_SUMMARY"; echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f e2e-out/results.txt ]; then awk -F'|' '{print "| "$1" | "$2" |"}' e2e-out/results.txt >> "$GITHUB_STEP_SUMMARY"; else echo "| run | no results |" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "$OUT/results.txt" ]; then awk -F'|' '{print "| "$1" | "$2" |"}' "$OUT/results.txt" >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f e2e-out/results.txt ]; then awk -F'|' '{print "| "$1" | "$2" |"}' e2e-out/results.txt >> "$GITHUB_STEP_SUMMARY"
+          else echo "| run | no results |" >> "$GITHUB_STEP_SUMMARY"; fi

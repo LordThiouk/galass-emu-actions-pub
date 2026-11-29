@@ -74,9 +74,44 @@ def _is_counter(key_field, value):
     return bool(m) and m.group(1).lower().endswith("token") and value.isdigit()
 
 
+STAGING_PLACEHOLDER = "<STAGING>"
+
+
+def _staging_needles():
+    """Hosts/URLs to scrub from public logs — taken from env only (never hardcoded)."""
+    needles = []
+    for key in ("STAGING_HOST", "BASE", "GALASS_STAGING_URL"):
+        raw = (os.environ.get(key) or "").strip()
+        if not raw:
+            continue
+        needles.append(raw)
+        # Strip scheme so host:port alone is also replaced.
+        if "://" in raw:
+            needles.append(raw.split("://", 1)[1].split("/", 1)[0])
+        else:
+            needles.append(raw.split("/", 1)[0])
+    # Longest first so full URLs win over bare hosts.
+    out, seen = [], set()
+    for n in sorted(needles, key=len, reverse=True):
+        if n and n not in seen and n not in (":", "/"):
+            seen.add(n)
+            out.append(n)
+    return out
+
+
+def mask_staging(text):
+    """Replace staging URL/host with <STAGING> (artifacts are not GHA-masked)."""
+    out = text
+    for needle in _staging_needles():
+        if needle in out:
+            out = out.replace(needle, STAGING_PLACEHOLDER)
+    return out
+
+
 def sanitize(text):
-    """Return `text` with ride ids, credentials and phone numbers masked."""
+    """Return `text` with ride ids, credentials, phones and staging host masked."""
     out = mask_path(text)  # same route table as the api_flow `path` field
+    out = mask_staging(out)
     out = _BEARER.sub(lambda m: f"{m.group(1)} {REDACTED}", out)
     out = _JWT.sub(REDACTED, out)
     out = _KV.sub(
@@ -90,6 +125,37 @@ def sanitize(text):
     out = _E164.sub(_mask_phone, out)
     out = _SN_LOCAL.sub(_mask_phone, out)
     return out
+
+
+def rewrite_file(path):
+    """Sanitize a text file in place (best-effort; binary skipped)."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            raw = fh.read()
+    except OSError:
+        return False
+    clean = sanitize(raw)
+    if clean == raw:
+        return False
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(clean)
+    return True
+
+
+def rewrite_tree(root):
+    """Sanitize text-ish files under root. Returns count rewritten."""
+    n = 0
+    if not root or not os.path.isdir(root):
+        return 0
+    exts = {".log", ".txt", ".md", ".json", ".xml", ".err", ".out"}
+    for dirpath, _, files in os.walk(root):
+        for name in files:
+            _, ext = os.path.splitext(name)
+            if ext.lower() not in exts and name not in ("smoke.log", "results.txt", "verdict.txt"):
+                continue
+            if rewrite_file(os.path.join(dirpath, name)):
+                n += 1
+    return n
 
 
 # ---------------------------------------------------------------- API records
@@ -194,19 +260,46 @@ def smoke_emit(text, path=None):
 def main(argv):
     append = None
     to_stderr = False
+    rewrite_paths = []
+    rewrite_dirs = []
     i = 0
     while i < len(argv):
         arg = argv[i]
         if arg == "--append":
             i += 1
             if i >= len(argv):
-                sys.exit(f"usage: {argv[0]} [--append FILE] [--stderr]")
+                sys.exit(f"usage: {argv[0]} [--append FILE] [--stderr] "
+                         f"[--rewrite-file FILE] [--rewrite-tree DIR]")
             append = argv[i]
         elif arg == "--stderr":
             to_stderr = True
+        elif arg == "--rewrite-file":
+            i += 1
+            if i >= len(argv):
+                sys.exit("sanitize.py: --rewrite-file needs a path")
+            rewrite_paths.append(argv[i])
+        elif arg == "--rewrite-tree":
+            i += 1
+            if i >= len(argv):
+                sys.exit("sanitize.py: --rewrite-tree needs a directory")
+            rewrite_dirs.append(argv[i])
         else:
-            sys.exit(f"usage: {argv[0]} [--append FILE] [--stderr]")
+            sys.exit(f"usage: {argv[0]} [--append FILE] [--stderr] "
+                     f"[--rewrite-file FILE] [--rewrite-tree DIR]")
         i += 1
+
+    if rewrite_paths or rewrite_dirs:
+        total = 0
+        for p in rewrite_paths:
+            if rewrite_file(p):
+                total += 1
+                print(f"rewrote {p}", file=sys.stderr)
+        for d in rewrite_dirs:
+            n = rewrite_tree(d)
+            total += n
+            print(f"rewrote {n} file(s) under {d}", file=sys.stderr)
+        return 0
+
     to_stdout = not (append or to_stderr)
     for line in sys.stdin:
         clean = sanitize(line.rstrip("\n"))
