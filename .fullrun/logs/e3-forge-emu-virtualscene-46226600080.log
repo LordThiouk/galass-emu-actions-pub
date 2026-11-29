@@ -362,3 +362,409 @@ pre-emu = 'bash e2e/boot-diag-pre.sh'
 gpu = ["-no-window -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }} -no-snapshot"]
 cam = ["-no-window -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }} -no-snapshot"]
 
+$ bash -n e2e/*.sh && echo OK-bash-n; for t in e2e/tests/test_*.py; do printf '== %s ' "$t"; python3 "$t" >/tmp/t.log 2>&1 && echo PASS || { echo FAIL; tail -20 /tmp/t.log; }; done
+OK-bash-n
+== e2e/tests/test_base_guard.py PASS
+== e2e/tests/test_ci_direct_harness.py PASS
+== e2e/tests/test_ci_opencode_run.py PASS
+== e2e/tests/test_crash_recovery.py PASS
+== e2e/tests/test_device_stability.py PASS
+== e2e/tests/test_diag_driver_assign.py PASS
+== e2e/tests/test_driver_open_ride_via_card.py PASS
+== e2e/tests/test_fg_and_start_state.py PASS
+== e2e/tests/test_markers.py PASS
+== e2e/tests/test_offer_window.py PASS
+== e2e/tests/test_opencode_cli.py PASS
+== e2e/tests/test_p0_lot.py PASS
+== e2e/tests/test_place_pick.py PASS
+== e2e/tests/test_prefs_order.py PASS
+== e2e/tests/test_pusher_diag.py PASS
+== e2e/tests/test_report.py PASS
+== e2e/tests/test_smoke_log.py FAIL
+FAIL test_secrets_are_masked: ('{"fcm_token":"fZ:APA91b-bf99da8275","remember_token":"600396"}', '{"fcm_token":"[REDACTED]","remember_token":"600396"}', '600396')
+PASS test_phone_digits_are_mostly_stars
+PASS test_masking_is_idempotent
+PASS test_realistic_api_record_is_clean_but_still_useful
+PASS test_cli_append_requires_a_path
+PASS test_ordinary_log_content_survives
+PASS test_uid_in_prose_is_masked
+PASS test_api_record_is_whitelisted_and_paths_masked
+PASS test_path_ids_are_masked_in_free_text
+PASS test_mask_path_covers_trailing_query_and_fragment
+PASS test_numeric_counters_survive_but_credentials_do_not
+PASS test_api_flow_err_is_published_and_truncated
+PASS test_shell_emit_writes_sanitized_stderr_and_file
+PASS test_run_sh_log_keeps_raw_file_and_emits_smoke
+PASS test_ui_sh_ulog_emits_smoke
+PASS test_api_flow_logs_through_sanitizer
+PASS test_workflow_publishes_smoke_artifact
+
+16/17 smoke-log cases passed
+== e2e/tests/test_snap_sidecar.py PASS
+== e2e/tests/test_stop_confirm_ui.py PASS
+== e2e/tests/test_stop_diag_markers.py 
+
+<shell_metadata>
+shell tool terminated command after exceeding timeout 120000 ms. If this command is expected to take longer and is not waiting for interactive input, retry with a larger timeout value in milliseconds.
+</shell_metadata>
+
+$ git status --porcelain; pgrep -af 'python3|bash e2e' | head; echo ---; head -40 e2e/tests/test_stop_diag_markers.py
+M .github/workflows/artemis-staging-e2e.yml
+?? e2e/boot-diag-pre.sh
+906 /usr/bin/python3 /usr/bin/networkd-dispatcher --run-startup-triggers
+985 /usr/bin/python3 -u /usr/sbin/waagent -daemon
+1897 /usr/bin/python3 -u bin/WALinuxAgent-2.16.0.2-py3.12.egg -run-exthandlers
+24672 /usr/bin/bash -c git status --porcelain; pgrep -af 'python3|bash e2e' | head; echo ---; head -40 e2e/tests/test_stop_diag_markers.py
+---
+#!/usr/bin/env python3
+"""Tests du run 45004400552 : diagnostics d'arrêt toujours écrits, repli API diagnostique,
+marqueurs Rider (compteur d'arrêts, accueil), attente de changement d'écran (35b), dialogue
+« Terminez votre course ». Sans émulateur ; textes d'écran = ceux relevés dans le log réel."""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, ROOT)
+
+import test_stop_confirm_ui as base  # noqa: E402
+import test_report  # noqa: E402
+
+CASES = []
+node, dump = base.node, base.dump
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def run_sh():
+    return open(os.path.join(ROOT, "run.sh"), encoding="utf-8").read()
+
+
+def marker(name):
+    m = re.search(r"^MARK_%s='([^']*)'" % name, run_sh(), re.M)
+    assert m, "MARK_%s introuvable" % name
+    return m.group(1)
+
+
+def screen(*texts):
+    return dump(*[node(i, t, "[0,%d][1000,%d]" % (i * 100 + 10, i * 100 + 90)) for i, t in enumerate(texts)])
+
+$ grep -n 'sleep\|timeout\|subprocess' e2e/tests/test_stop_diag_markers.py | head -30
+7:import subprocess
+49:    p = subprocess.run(["bash", "-c", script, "_", spec], capture_output=True, text=True, timeout=30)
+
+$ timeout 100 python3 -X importtime e2e/tests/test_stop_diag_markers.py 2>&1 | tail -20; echo "RC=$?"
+ok   test_rider_home_after_matches_real_home_screen
+ok   test_old_home_marker_really_failed_on_real_home
+ok   test_rider_home_after_rejects_other_rider_screens
+ok   test_wait_screen_change_fails_on_identical_screen
+ok   test_wait_screen_change_ignores_ticking_timer
+ok   test_wait_screen_change_succeeds_when_counter_moves
+ok   test_run_waits_for_distinct_screen_before_capturing_35b
+ok   test_dismiss_dialog_uses_back_never_continue
+ok   test_dismiss_dialog_absent_sends_nothing
+ok   test_dismiss_dialog_reports_stuck_dialog
+ok   test_run_traces_dialog_as_bug_and_dismisses_before_rider_stop_captures
+ok   test_no_hardcoded_fake_secret_left_in_smoke_log_test
+ok   test_app_logcat_since_keeps_app_http_and_hides_noise_and_tokens
+ok   test_stop_diag_logs_app_lines_and_writes_logcat_file
+ok   test_confirm_marks_tap_time_then_logs_screen_after_confirm
+ok   test_dialog_not_confirmed_writes_nodialog_diag
+ok   test_tap_timestamp_is_one_quoted_adb_argument
+ok   test_invalid_timestamp_falls_back_to_last_lines_and_stats_are_logged
+ok   test_stop_prime_sets_gps_then_waits_for_fresh_driver_ping_on_server
+32/32 cas passés
+RC=0
+
+$ cd /tmp && rm -rf tipcheck && git -C /home/runner/work/lifeos-ci/lifeos-ci/target worktree add -f /tmp/tipcheck 581574c >/dev/null 2>&1 && python3 /tmp/tipcheck/e2e/tests/test_smoke_log.py 2>&1 | tail -6; echo "RC=$?"
+PASS test_run_sh_log_keeps_raw_file_and_emits_smoke
+PASS test_ui_sh_ulog_emits_smoke
+PASS test_api_flow_logs_through_sanitizer
+PASS test_workflow_publishes_smoke_artifact
+
+17/17 smoke-log cases passed
+RC=0
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && python3 e2e/tests/test_smoke_log.py 2>&1 | tail -8; echo "RC=$?"
+PASS test_api_flow_err_is_published_and_truncated
+PASS test_shell_emit_writes_sanitized_stderr_and_file
+PASS test_run_sh_log_keeps_raw_file_and_emits_smoke
+PASS test_ui_sh_ulog_emits_smoke
+PASS test_api_flow_logs_through_sanitizer
+PASS test_workflow_publishes_smoke_artifact
+
+17/17 smoke-log cases passed
+RC=0
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && grep -n 'def test_secrets_are_masked' -A 15 e2e/tests/test_smoke_log.py; git status --porcelain; ls -la e2e/_ephemeral | head
+73:def test_secrets_are_masked():
+74-    for raw, leaked in SECRETS:
+75-        out = sanitize(raw)
+76-        for secret in leaked:
+77-            assert secret not in out, (raw, out, secret)
+78-        assert "[REDACTED]" in out or "*" in out, (raw, out)
+79-
+80-
+81-@case
+82-def test_phone_digits_are_mostly_stars():
+83-    out = sanitize('"user_phone_number": "+221700000106"')
+84-    assert "+221" in out, out
+85-    assert out.count("*") >= 5, out
+86-    assert out.rstrip('"').endswith("106"), out
+87-
+88-
+ M .github/workflows/artemis-staging-e2e.yml
+?? e2e/boot-diag-pre.sh
+total 12
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 .
+drwxr-xr-x 5 runner runner 4096 Nov 29 04:52 ..
+drwxr-xr-x 2 runner runner 4096 Nov 29 04:51 EV-local-20261118-F17
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && sed -n 1,72p e2e/tests/test_smoke_log.py
+#!/usr/bin/env python3
+"""TDD spec for the sanitized public smoke log.
+
+Raw details stay in $OUT/run.log, which is shipped only inside the encrypted
+evidence archive. Every copy that reaches stderr or e2e/smoke.log must be
+sanitized first: tokens, passwords, keys and phone numbers are masked.
+
+Run with `python3 e2e/tests/test_smoke_log.py`. No emulator, no network.
+"""
+import base64
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from sanitize import sanitize  # noqa: E402
+
+WORKFLOW = os.path.join(ROOT, "..", ".github", "workflows", "artemis-staging-e2e.yml")
+CASES = []
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def text(name):
+    return open(os.path.join(ROOT, name), encoding="utf-8").read()
+
+
+# ------------------------------------------------------------------ masking
+def rnd(n):
+    """Valeur factice de n caractères hex, tirée à chaque exécution : jamais écrite en dur."""
+    return secrets.token_hex((n + 1) // 2)[:n]
+
+
+DEV = rnd(20)          # jeton dev-token factice
+UID = rnd(16)          # identifiant de course factice
+_b64 = lambda raw: base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+JWT_HEAD = _b64('{"alg":"HS256"}')
+JWT = ".".join([JWT_HEAD, _b64('{"sub":"%s"}' % rnd(8)), _b64(rnd(16))])
+BEARER, BASIC = rnd(16), _b64("%s:%s" % (rnd(8), rnd(8)))
+RT, PW, SK = rnd(12), rnd(10), "sk-live-" + rnd(16)
+CS, FCM, REMEMBER, GKEY = rnd(12), "fZ:APA91b-" + rnd(10), rnd(6), "AIzaSy" + rnd(10)
+
+SECRETS = [
+    ("Authorization: Bearer " + BEARER, [BEARER]),
+    ("Authorization: Basic " + BASIC, [BASIC]),
+    ("dev-token=" + DEV, [DEV]),
+    ('{"access_token": "%s"}' % JWT, [JWT_HEAD]),
+    ('{"refresh_token":"%s","password": "%s"}' % (RT, PW), [RT, PW]),
+    ("api_key: " + SK, [SK]),
+    ("client_secret=" + CS, [CS]),
+    ('"user_phone_number": "+221700000106"', ["+221700000106", "700000106"]),
+    ("phone=770123456", ["770123456"]),
+    ("contact +221 77 123 45 67", ["77 123 45 67"]),
+    ('{"fcm_token":"%s","remember_token":"%s"}' % (FCM, REMEMBER), [FCM, REMEMBER]),
+    ("X-Api-Key: " + GKEY, [GKEY]),
+    ('{"uid": "%s"}' % UID, [UID]),
+    ("contact 221700000106", ["221700000106"]),
+]
+
+PHONES = ["+221700000106", "770123456", "+221 77 123 45 67"]
+
+
+@case
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && grep -n 'remember\|_NUM\|counter' e2e/sanitize.py | head -20
+21:# device_token, remember_token, x-api-key, client_secret, … included.
+35:# The lookbehind keeps counters like `records_uid=7` readable.
+71:def _is_counter(key_field, value):
+72:    """`records_token=0` / `records_token=12` are counters, not credentials."""
+83:        lambda m: m.group(0) if _is_counter(m.group(1), m.group(3))
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && sed -n 25,95p e2e/sanitize.py
+(["']?
+      (?:[a-z0-9]+[_-])*
+      (?:token|password|passwd|pwd|secret|key|authorization|otp)
+    ["']?\s*[:=]\s*)
+    (["']?)
+    ([^\s"',;}\[\]]+)
+    """
+)
+# S21: the ride uid must never reach the public log — as a key/value pair
+# (`uid=…`, `"uid": "…"`) AND in prose ("portant l'uid 8f3c…", "uid 123").
+# The lookbehind keeps counters like `records_uid=7` readable.
+_UID_KV = re.compile(
+    r"""(?ix)
+    (?<![\w-])
+    (["']?(?:ride[_-]?)?uid["']?\s*(?:[=:]\s*|\s+))
+    (["']?)
+    ([A-Za-z0-9_-]{3,})
+    """
+)
+_KEY_NAME = re.compile(r"""["']?([A-Za-z0-9_-]+)["']?\s*[:=]\s*$""")
+_PHONE_KV = re.compile(
+    r"""(?ix)
+    (?<![\w-])
+    (["']?(?:phone(?:_number)?|user_phone_number|tel|mobile)["']?\s*[:=]\s*)
+    (["']?)
+    (\+?\d[\d\s.\-]{4,18}\d)
+    """
+)
+_E164 = re.compile(r"(?<![\w+])\+[1-9]\d{6,14}(?!\w)")
+_PHONE_SPACED = re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]\d{1,4}){2,5}(?!\d)")
+_SN_LOCAL = re.compile(r"(?<!\w)(?:221)?7[0678]\d{7}(?!\w)")
+
+
+def _mask_phone_text(raw):
+    digits = [i for i, ch in enumerate(raw) if ch.isdigit()]
+    keep = set(digits[-3:])
+    if raw.lstrip().startswith("+") and len(digits) > 6:
+        keep.update(digits[:3])  # country code stays readable
+    return "".join(ch if (not ch.isdigit() or i in keep) else "*"
+                   for i, ch in enumerate(raw))
+
+
+def _mask_phone(match):
+    return _mask_phone_text(match.group(0))
+
+
+def _is_counter(key_field, value):
+    """`records_token=0` / `records_token=12` are counters, not credentials."""
+    m = _KEY_NAME.search(key_field)
+    return bool(m) and m.group(1).lower().endswith("token") and value.isdigit()
+
+
+def sanitize(text):
+    """Return `text` with ride ids, credentials and phone numbers masked."""
+    out = mask_path(text)  # same route table as the api_flow `path` field
+    out = _BEARER.sub(lambda m: f"{m.group(1)} {REDACTED}", out)
+    out = _JWT.sub(REDACTED, out)
+    out = _KV.sub(
+        lambda m: m.group(0) if _is_counter(m.group(1), m.group(3))
+        else f"{m.group(1)}{m.group(2)}{REDACTED}", out)
+    out = _UID_KV.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", out)
+    out = _PHONE_KV.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}{_mask_phone_text(m.group(3))}", out)
+    out = _PHONE_SPACED.sub(_mask_phone, out)
+    out = _E164.sub(_mask_phone, out)
+    out = _SN_LOCAL.sub(_mask_phone, out)
+    return out
+
+
+# ---------------------------------------------------------------- API records
+
+$ cd /tmp/tipcheck/e2e && python3 -c "
+from sanitize import sanitize
+print(sanitize('{\"fcm_token\":\"fZ:APA91b-abc\",\"remember_token\":\"600396\"}'))
+print(sanitize('{\"remember_token\":\"60a396\"}'))
+"
+{"fcm_token":"[REDACTED]","remember_token":"600396"}
+{"remember_token":"[REDACTED]"}
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git worktree remove --force /tmp/tipcheck; ls; grep -rn "case 'append'\|'--isa'\|'--section'\|'--text'" /home/runner/work/lifeos-ci/lifeos-ci/lifeos/LIFEOS/TOOLS/ISATool.ts | head -20
+MEMORY
+e2e
+e2e-out
+goldens
+vendor
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git status --porcelain; cat .gitignore; echo ---; head -40 /home/runner/work/lifeos-ci/lifeos-ci/lifeos/LIFEOS/TOOLS/ISATool.ts
+M .github/workflows/artemis-staging-e2e.yml
+?? e2e/boot-diag-pre.sh
+# Python bytecode (jamais versionné : généré par py_compile / imports)
+__pycache__/
+*.py[cod]
+
+# Artefacts de run E2E — captures, dumps, états, logs
+e2e-out/
+e2e-out-*/
+e2e/out/
+e2e/smoke.log
+
+# APK/AAB et matériel de signature : jamais dans le repo
+apk/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Environnement Artemis vendorisé (code suivi, venv non)
+vendor/artemis/.venv/
+
+# Preuves E2E : archives chiffrées et dumps locaux, jamais versionnés
+ev.tgz
+*.tgz
+*.gpg
+evidence/
+---
+#!/usr/bin/env bun
+// ISATool.ts — l'outil exécutable du skill ISA (Scaffold / Append / Tick / Set / Adopt / Verify).
+// Toute écriture d'un ISA.md passe ici : l'outil recalcule progress M/N puis pose une empreinte
+// HMAC-SHA256 (frontmatter `isa_stamp`) que ISAGate vérifie en HARD. Une édition à la main
+// (Edit/Write/sed) casse l'empreinte → ISAGate `provenance-*`.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync, chmodSync, realpathSync } from "node:fs";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { dirname, join } from "node:path";
+import { headShort } from "./FullRunBuildGuard";
+import { parseScopeTag } from "./IsaFeatures";
+const HOME = process.env.HOME!;
+const STATE = join(HOME, ".claude/LIFEOS/MEMORY/STATE");
+const KEY = join(STATE, ".isa-stamp-key");
+const LEDGER = join(STATE, "isa-provenance.jsonl");
+const SCOPE_LOG = join(STATE, "isa-scope-tags.jsonl");
+const STAMP_RE = /^isa_stamp:.*\n/m;
+
+function key(create = false): Buffer | null {
+  if (!existsSync(KEY)) { if (!create) return null; mkdirSync(STATE, { recursive: true }); writeFileSync(KEY, randomBytes(32).toString("hex")); chmodSync(KEY, 0o600); }
+  const k = Buffer.from(readFileSync(KEY, "utf8").trim(), "hex"); if (k.length < 32) throw new Error("clé d'empreinte ISA invalide (< 32 octets)"); return k;
+}
+// l'empreinte ne vit que dans le frontmatter : une ligne `isa_stamp:` du corps n'est ni retirée ni lue
+const fmSplit = (t: string) => { const m = t.match(/^---\n[\s\S]*?\n---/); return m ? [m[0], t.slice(m[0].length)] : ["", t]; };
+export const unstamped = (t: string) => { const [f, b] = fmSplit(t); return f.replace(STAMP_RE, "") + b; };
+export function computeStamp(text: string, k = key()): string | null {
+  return k ? "hmac-sha256:" + createHmac("sha256", k).update(unstamped(text)).digest("hex") : null;
+}
+export function verifyStamp(text: string): { ok: boolean; code?: string; message?: string } {
+  const m = fmSplit(text)[0].match(/^isa_stamp:\s*(\S+)/m);
+  if (!m) return { ok: false, code: "provenance-missing", message: "no isa_stamp — this ISA was not written by the ISA skill tools (ISATool.ts). Hand edits are forbidden: re-write via `bun ~/.claude/LIFEOS/TOOLS/ISATool.ts`." };
+  const k = key(); if (!k) return { ok: false, code: "provenance-key-missing", message: "stamp key absent — cannot verify provenance." };
+  const want = Buffer.from(computeStamp(text, k)!), got = Buffer.from(m[1]);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return { ok: false, code: "provenance-mismatch", message: "isa_stamp does not match content — the ISA was edited outside ISATool.ts (hand edit). Revert, or re-apply the change via ISATool.ts." };
+  return { ok: true };
+}
+function fmSet(t: string, f: string, v: string): string {
+  const m = t.match(/^---\n([\s\S]*?)\n---/); if (!m) return `---\n${f}: ${v}\n---\n` + t;
+  const re = new RegExp(`^${f}:.*$`, "m");
+  const body = re.test(m[1]) ? m[1].replace(re, `${f}: ${v}`) : `${m[1]}\n${f}: ${v}`;
+  return t.replace(m[0], `---\n${body}\n---`);
+
