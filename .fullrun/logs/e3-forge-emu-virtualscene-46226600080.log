@@ -768,3 +768,595 @@ function fmSet(t: string, f: string, v: string): string {
   const body = re.test(m[1]) ? m[1].replace(re, `${f}: ${v}`) : `${m[1]}\n${f}: ${v}`;
   return t.replace(m[0], `---\n${body}\n---`);
 
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && head -20 MEMORY/WORK/20261123-galass-emu-golden-anti-regression/ISA.md; echo "--- key?"; ls -l "$HOME/.claude/LIFEOS/MEMORY/STATE/" 2>&1 | head
+---
+task: "Galass emu — harnais e2e : repère invisible stable + planche goldens + porte CI anti-régression"
+slug: 20261123-galass-emu-golden-anti-regression
+project: galass-emu-actions-pub
+isa_kind: task
+phase: plan
+progress: 0/4
+algorithm: 8.20.2
+isa_spec: 2.21.0
+started: 2026-11-23T12:00:00Z
+updated: 2026-11-28T06:23:22.696Z
+parent: null
+principal_stated_goal: "Méthode anti-régression UI multistop — harnais emu : repère invisible stable (remplace les compteurs x/N textuels), planche e2e branche vs main, validation finale multistop (arrêts + contrats d'écran + zéro écart golden non accepté)"
+principal_stated_goal_source: principal
+principal_stated_goal_signal: 5
+principal_stated_goal_locked: 2026-11-23T12:00:00Z
+context_sufficient: true
+interview_invoked: false
+isa_stamp: hmac-sha256:[REDACTED:hex64]
+---
+--- key?
+total 0
+
+$ find / -maxdepth 6 -name '.isa-stamp-key' 2>/dev/null; env | grep -i 'isa\|lifeos' | head
+PWD=/home/runner/work/lifeos-ci/lifeos-ci/target
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git diff && git add .github/workflows/artemis-staging-e2e.yml e2e/boot-diag-pre.sh && git status --porcelain
+diff --git a/.github/workflows/artemis-staging-e2e.yml b/.github/workflows/artemis-staging-e2e.yml
+index baa29db..9675490 100644
+--- a/.github/workflows/artemis-staging-e2e.yml
++++ b/.github/workflows/artemis-staging-e2e.yml
+@@ -322,28 +322,16 @@ jobs:
+           ram-size: 6144
+           cores: 3
+           disable-animations: true
+-          # Papa 12:15 : lot → G1 angle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
++          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+           # P0_DEFAULT / seuils inchangés — seul le backend GPU/caméra de l'AVD change.
+           emulator-options: >-
+             -no-window
+-            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'angle_indirect' || 'swiftshader_indirect' }}
++            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+             -noaudio
+             -no-boot-anim
+             -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }}
+             -no-snapshot
+-          pre-emulator-launch-script: |
+-            set -euo pipefail
+-            AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
+-            CFG="$AVD/config.ini"
+-            if [ "${{ inputs.scenario }}" = "lot" ] && [ -f "$CFG" ]; then
+-              sed -i '/^hw\.camera\.back=/d' "$CFG"
+-              sed -i '/^hw\.camera\.front=/d' "$CFG"
+-              echo 'hw.camera.back=virtualscene' >> "$CFG"
+-              echo 'hw.camera.front=emulated' >> "$CFG"
+-              echo "pre-emu: patched $CFG → $(grep hw.camera "$CFG" | tr '\n' ' ')"
+-            else
+-              echo "pre-emu: skip virtualscene patch (scenario=${{ inputs.scenario }} cfg=$CFG)"
+-            fi
++          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+           script: bash e2e/ci-opencode-run.sh run
+ 
+       - name: Publier le diagnostic texte (non chiffré, sans captures)
+M  .github/workflows/artemis-staging-e2e.yml
+A  e2e/boot-diag-pre.sh
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git -c user.name='Papa Diop' -c user.email='76528706+LordThiouk@users.noreply.github.com' commit --author='Papa Diop <76528706+LordThiouk@users.noreply.github.com>' -m 'fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+
+- emulator-options : ternaire lot/lane-a passe de angle_indirect a swangle_indirect
+- pre-emulator-launch-script : bloc inline remplace par une seule ligne
+  (android-emulator-runner execute chaque ligne YAML en sh -c separe)
+- e2e/boot-diag-pre.sh copie de 63a6136 (PR #18) : hw.camera.back=virtualscene,
+  hw.camera.front=emulated, hw.gpu.enabled=yes, hw.gpu.mode=swangle_indirect
+- -camera-back inchange ; aucun merge PR #18/#19, aucun essai 5.' && git log --oneline -3 && git status --porcelain && git show --stat --format='%H%n%an <%ae>%n%s' HEAD
+[cursor/e2e-lot-l5-admin-wire-e410 2d0c2f3] fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+ 2 files changed, 35 insertions(+), 15 deletions(-)
+ create mode 100755 e2e/boot-diag-pre.sh
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+581574c docs: prompt Task revue sécu mask L5 admin
+5911f08 fix(artemis): mask L5 admin URL/token before use; quiet curl journal
+2d0c2f3930dc8de942e5dfdd62da1d67effe6108
+Papa Diop <76528706+LordThiouk@users.noreply.github.com>
+fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+
+ .github/workflows/artemis-staging-e2e.yml | 18 +++--------------
+ e2e/boot-diag-pre.sh                      | 32 +++++++++++++++++++++++++++++++
+ 2 files changed, 35 insertions(+), 15 deletions(-)
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && { test -f e2e/boot-diag-pre.sh && echo "test -f e2e/boot-diag-pre.sh : OK"; } && grep -n 'swangle_indirect' .github/workflows/artemis-staging-e2e.yml; echo "angle_indirect: $(grep -c 'angle_indirect' .github/workflows/artemis-staging-e2e.yml) occurrence(s)"; grep -n 'pre-emulator-launch-script: bash e2e/boot-diag-pre.sh' .github/workflows/artemis-staging-e2e.yml; grep -n 'hw.camera.back=virtualscene' e2e/boot-diag-pre.sh; grep -n 'hw.gpu.mode=swangle_indirect' e2e/boot-diag-pre.sh; bash -n e2e/boot-diag-pre.sh && echo "bash -n : OK"; git diff --quiet 581574c -- e2e/boot-diag-pre.sh; git ls-tree HEAD e2e/boot-diag-pre.sh; git diff 63a6136 HEAD -- e2e/boot-diag-pre.sh | head -5
+test -f e2e/boot-diag-pre.sh : OK
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+angle_indirect: 2 occurrence(s)
+334:          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+28:echo 'hw.camera.back=virtualscene' >> "$CFG"
+31:echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
+bash -n : OK
+100755 blob 0cd794dbd4a1d6f6c7a228bd7f9c087deb381469	e2e/boot-diag-pre.sh
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && echo "--- grep 'angle_indirect' (substring, matches swangle too):"; grep -n 'angle_indirect' .github/workflows/artemis-staging-e2e.yml; echo "--- standalone angle_indirect (word-boundary):"; grep -nE '(^|[^sw])angle_indirect' .github/workflows/artemis-staging-e2e.yml || echo "AUCUNE occurrence autonome"
+--- grep 'angle_indirect' (substring, matches swangle too):
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+--- standalone angle_indirect (word-boundary):
+AUCUNE occurrence autonome
+
+← Write /tmp/task_done.md
+Wrote file successfully.
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && git log --oneline -2 && git status --porcelain && echo "--- no push:" && git status -sb | head -1
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+581574c docs: prompt Task revue sécu mask L5 admin
+--- no push:
+## cursor/e2e-lot-l5-admin-wire-e410...origin/cursor/e2e-lot-l5-admin-wire-e410 [ahead 1]
+
+🔨 FORGE REPORT
+━━━━━━━━━━━━━━━━
+📋 OBJECTIVE: Correctif virtualscene + swangle_indirect sur `artemis-staging-e2e.yml` et copie de `e2e/boot-diag-pre.sh` depuis `63a6136`, commité sur `cursor/e2e-lot-l5-admin-wire-e410` (tip départ `581574c` → **`2d0c2f3`**).
+
+🛠️ CHANGES:
+- `.github/workflows/artemis-staging-e2e.yml` — `-gpu` ternaire lot/lane-a : `angle_indirect` → `swangle_indirect` (commentaire l.325 aligné « Papa 04:40 ») ; bloc inline `pre-emulator-launch-script: |` (13 lignes) → `pre-emulator-launch-script: bash e2e/boot-diag-pre.sh` ; `-camera-back` intact.
+- `e2e/boot-diag-pre.sh` — copié **verbatim** de `63a6136` (blob identique `0cd794d`, mode `100755`) : `hw.camera.back=virtualscene`, `hw.camera.front=emulated`, `hw.gpu.enabled=yes`, `hw.gpu.mode=swangle_indirect`, `sed -i` des anciennes clés.
+
+✅ VERIFIED:
+- `test -f e2e/boot-diag-pre.sh` OK ; `bash -n e2e/boot-diag-pre.sh` OK ; `bash -n e2e/*.sh` OK.
+- `grep -nE '(^|[^sw])angle_indirect'` → **aucune occurrence autonome**. Attention : `grep 'angle_indirect'` matche 2 lignes parce que « sw**angle_indirect** » contient la sous-chaîne — le check du prompt se lit donc avec cette réserve.
+- `grep -n 'pre-emulator-launch-script: bash e2e/boot-diag-pre.sh'` → l.334 ; `hw.camera.back=virtualscene` l.28 ; `hw.gpu.mode=swangle_indirect` l.31.
+- YAML parsé (`yaml.safe_load`) : `with.pre-emulator-launch-script == 'bash e2e/boot-diag-pre.sh'`, options GPU/caméra conformes.
+- `e2e/tests/test_*.py` : 20/21 PASS.
+
+⚠️ OUTSTANDING (hors scope, non corrigé) :
+1. `e2e/tests/test_smoke_log.py` est **instable au tip**, indépendant de ce correctif : `REMEMBER = rnd(6)` + `sanitize.py:71 _is_counter()` laissent passer toute valeur 100 % numérique sous une clé `*token` → ~6 % des runs échouent. Reproduit déterministiquement sur le tip pristine `581574c` (`{"remember_token":"600396"}` non masqué vs `"60a396"` masqué). Ticket dédié.
+2. `ISATool append` **non exécuté** : la clé d'empreinte (`$HOME/.claude/LIFEOS/MEMORY/STATE/.isa-stamp-key`) est absente de ce runner alors que l'ISA porte déjà `isa_stamp: hmac-sha256:c3679f…`. Re-signer avec une clé neuve produirait un `provenance-mismatch` HARD pour le détenteur de la clé d'origine. Append laissé à un run où la clé est provisionnée (`lifeos_write=false`, append facultatif).
+3. **Push non effectué** — la règle d'exécution « Jamais de push » prime sur le « Commit + push » du bloc Done ; le workflow pousse et ouvre la PR.
+
+📊 COMPLETENESS SELF-CHECK:
+- Ternaire GPU remplacé partout où il concerne lot/lane-a ? oui (1 occurrence, l.329) ; `camera-back` inchangé ? oui (l.332).
+- Bloc inline entièrement remplacé par la ligne unique ? oui (diff : −13/+1).
+- Script identique à `63a6136` ? oui (même hash de blob, mode exécutable conservé).
+- YAML valide après édition ? oui (parse + assertions sur `with`).
+- Aucun fichier hors scope commité ? oui (2 fichiers, `git status` propre, `e2e-out/` ignoré).
+
+🎯 COMPLETED: Correctif YAML lot virtualscene + script boot-diag commité, vérifié.
+
+> Forge · mimo-v2.6-flash-free
+
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ ls -la /home/runner/work/lifeos-ci/lifeos-ci/target 2>/dev/null; ls -la /home/runner/work/ 2>/dev/null; find /home/runner/work -maxdepth 4 -type d -name "galass-emu-actions-pub" 2>/dev/null; find /home/runner -maxdepth 5 -type d -name "*galass*" 2>/dev/null | head -50
+total 40
+drwxr-xr-x 9 runner runner 4096 Nov 29 04:53 .
+drwxr-xr-x 5 runner runner 4096 Nov 29 04:51 ..
+drwxr-xr-x 7 runner runner 4096 Nov 29 04:57 .git
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 .github
+-rw-r--r-- 1 runner runner  499 Nov 29 04:51 .gitignore
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 MEMORY
+drwxr-xr-x 5 runner runner 4096 Nov 29 04:52 e2e
+drwxr-xr-x 4 runner runner 4096 Nov 29 04:53 e2e-out
+drwxr-xr-x 2 runner runner 4096 Nov 29 04:51 goldens
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 vendor
+total 24
+drwxr-xr-x  6 runner runner 4096 Nov 29 04:51 .
+drwxr-x--- 15 runner runner 4096 Nov 29 04:51 ..
+drwxr-xr-x  3 runner runner 4096 Nov 29 04:51 _PipelineMapping
+drwxr-xr-x  4 runner runner 4096 Nov 29 04:51 _actions
+drwxr-xr-x  9 runner runner 4096 Nov 29 04:51 _temp
+drwxr-xr-x  3 runner runner 4096 Nov 29 04:51 lifeos-ci
+
+Je commence par localiser le dépôt et examiner l'état actuel de la branche.
+$ ls -la /tmp/task_done.md 2>/dev/null; ls /tmp/ 2>/dev/null | head -30; pwd; git -C /home/runner/work/lifeos-ci/lifeos-ci/target status 2>/dev/null | head -20; git -C /home/runner/work/lifeos-ci/lifeos-ci/target remote -v 2>/dev/null
+clr-debug-pipe-2046-21355-in
+clr-debug-pipe-2046-21355-out
+clr-debug-pipe-2065-21481-in
+clr-debug-pipe-2065-21481-out
+dotnet-diagnostic-2046-21355-socket
+dotnet-diagnostic-2065-21481-socket
+node-compile-cache
+opencode
+snap-private-tmp
+systemd-private-61b7bbd6a7d9474d806d152919ea574a-ModemManager.service-TuTSJB
+systemd-private-61b7bbd6a7d9474d806d152919ea574a-chrony.service-8JPa9I
+systemd-private-61b7bbd6a7d9474d806d152919ea574a-polkit.service-sYwQWM
+systemd-private-61b7bbd6a7d9474d806d152919ea574a-systemd-logind.service-voVImx
+t.log
+/home/runner/work/lifeos-ci/lifeos-ci/target
+On branch cursor/e2e-lot-l5-admin-wire-e410
+Your branch is ahead of 'origin/cursor/e2e-lot-l5-admin-wire-e410' by 1 commit.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+origin	https://github.com/LordThiouk/galass-emu-actions-pub (fetch)
+origin	https://github.com/LordThiouk/galass-emu-actions-pub (push)
+
+$ git log --oneline -15; echo "---"; git status; echo "---"; git rev-parse HEAD; echo "---"; git rev-parse 581574c 2>&1 || true; echo "---"; git rev-parse 63a6136 2>&1 || true; echo "---"; git branch -a | head -30
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+581574c docs: prompt Task revue sécu mask L5 admin
+5911f08 fix(artemis): mask L5 admin URL/token before use; quiet curl journal
+3c3a3cc ci(artemis): wire L5 admin KYC secrets + pending-before-approve in lot_flow
+2c5556d fix(artemis): harnais lot — no-prod LOG_RC, ANR calm, virtualscene, G1
+133b6c7 fix(artemis): aligner test_deadlines sur step E2E scenario
+adc946b fix(artemis): tests harnais isolés de SCENARIO=lot (job env)
+e1f2702 feat(artemis): scénario lot (P0_LOT) + G1 lane A + virtualscene
+8ed2184 ci(artemis): 2 lanes isolées (lane a|b, concurrency + comptes >900000)
+c768705 docs(isa): état réel post-E1 — marqueurs Driver visibles, ISC-EMU 0/4
+6f8dba0 fix(artemis): ancre Medina/Fann sur marqueurs Driver stop (anti-generic B2)
+0041e3e fix(artemis): marqueurs Driver stop = frise Arrêt N (plus x/N)
+bda239b fix(artemis): F4-27 Arrêt N + filet compose-API (preuve 460606)
+0589138 fix(artemis): gate Driver — ignorer « Test failed » générique
+449f0d4 fix(artemis): pin Flutter 3.44.8 (pas 3.50.1 / goldens regen)
+---
+On branch cursor/e2e-lot-l5-admin-wire-e410
+Your branch is ahead of 'origin/cursor/e2e-lot-l5-admin-wire-e410' by 1 commit.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+---
+2d0c2f3930dc8de942e5dfdd62da1d67effe6108
+---
+581574cd4c54b275552b592aa3e6c0a7af7604df
+---
+63a6136e813391da8acf319eb7ac5a83e4e05794
+---
+* cursor/e2e-lot-l5-admin-wire-e410
+  remotes/origin/cursor/artemis-2lanes-e410
+  remotes/origin/cursor/artemis-boot-diag-clean-e410
+  remotes/origin/cursor/artemis-boot-diag-e410
+  remotes/origin/cursor/artemis-build-log-tail-e410
+  remotes/origin/cursor/artemis-f427-pusher-e410
+  remotes/origin/cursor/artemis-flutter-3501-e410
+  remotes/origin/cursor/artemis-ms-close-b7-ids-e410
+  remotes/origin/cursor/artemis-visible-markers-e410
+  remotes/origin/cursor/b7-offer-accept-before-expiry-e410
+  remotes/origin/cursor/e2e-high-test-ids-e410
+  remotes/origin/cursor/e2e-lot-l5-admin-wire-e410
+  remotes/origin/feat/multistop-e2e-2026-11-15
+  remotes/origin/feat/multistop-rider-close-2026-11-20
+  remotes/origin/fix/e2e-artemis-hang
+  remotes/origin/fix/e2e-harness-wip
+  remotes/origin/fix/e2e-offer-flow
+  remotes/origin/fix/e2e-smoke-log
+  remotes/origin/fix/e2e-vision-chain
+  remotes/origin/fix/real-places
+  remotes/origin/fix/staging-http-guard
+  remotes/origin/fullrun-logs/e3-forge-artemis-lot-scenario-46134659654
+  remotes/origin/fullrun-logs/sot-serena-emu2-46115852820
+  remotes/origin/fullrun-logs/task-review-l5-emu-46196189580
+  remotes/origin/main
+
+$ ls -la e2e/; ls -la .github/workflows/; test -f e2e/boot-diag-pre.sh && echo "boot-diag-pre.sh EXISTS" || echo "boot-diag-pre.sh MISSING"
+total 380
+drwxr-xr-x 5 runner runner  4096 Nov 29 04:52 .
+drwxr-xr-x 9 runner runner  4096 Nov 29 04:53 ..
+-rw-r--r-- 1 runner runner  1126 Nov 29 04:51 LOT_L6_GAPS.md
+drwxr-xr-x 2 runner runner  4096 Nov 29 04:53 __pycache__
+drwxr-xr-x 3 runner runner  4096 Nov 29 04:51 _ephemeral
+-rwxr-xr-x 1 runner runner 18262 Nov 29 04:51 api_flow.py
+-rw-r--r-- 1 runner runner  2954 Nov 29 04:51 b3_order.py
+-rw-r--r-- 1 runner runner  1441 Nov 29 04:51 base_guard.py
+-rwxr-xr-x 1 runner runner  1211 Nov 29 04:52 boot-diag-pre.sh
+-rwxr-xr-x 1 runner runner 22918 Nov 29 04:51 ci-opencode-run.sh
+-rw-r--r-- 1 runner runner  3483 Nov 29 04:51 compose_order.py
+-rw-r--r-- 1 runner runner  3260 Nov 29 04:51 crash_summary.py
+-rw-r--r-- 1 runner runner 13373 Nov 29 04:51 device_prep.sh
+-rw-r--r-- 1 runner runner  3848 Nov 29 04:51 diag_assign.py
+-rw-r--r-- 1 runner runner  2758 Nov 29 04:51 dump_diag.py
+-rw-r--r-- 1 runner runner  2941 Nov 29 04:51 emu_sampler.py
+-rw-r--r-- 1 runner runner  1586 Nov 29 04:51 logcheck.sh
+-rwxr-xr-x 1 runner runner 15788 Nov 29 04:51 lot_flow.sh
+-rw-r--r-- 1 runner runner  2159 Nov 29 04:51 notif.py
+-rw-r--r-- 1 runner runner  1745 Nov 29 04:51 probe_close_rides.py
+-rwxr-xr-x 1 runner runner  4359 Nov 29 04:51 probe_stop_confirm.sh
+-rw-r--r-- 1 runner runner 22044 Nov 29 04:51 report.py
+-rw-r--r-- 1 runner runner  1322 Nov 29 04:51 review-l5-admin-mask.md
+-rwxr-xr-x 1 runner runner 75430 Nov 29 04:51 run.sh
+-rw-r--r-- 1 runner runner  7153 Nov 29 04:51 sanitize.py
+-rw-r--r-- 1 runner runner  1381 Nov 29 04:51 set_model.py
+-rw-r--r-- 1 runner runner 41796 Nov 29 04:55 smoke.log
+-rw-r--r-- 1 runner runner  1075 Nov 29 04:51 smoke_log.sh
+-rwxr-xr-x 1 runner runner   902 Nov 29 04:51 stop_hook.sh
+-rw-r--r-- 1 runner runner  4600 Nov 29 04:51 tap_node.py
+drwxr-xr-x 3 runner runner  4096 Nov 29 04:53 tests
+-rw-r--r-- 1 runner runner 48263 Nov 29 04:51 ui.sh
+total 44
+drwxr-xr-x 2 runner runner  4096 Nov 29 04:51 .
+drwxr-xr-x 3 runner runner  4096 Nov 29 04:51 ..
+-rw-r--r-- 1 runner runner 19738 Nov 29 04:52 artemis-staging-e2e.yml
+-rw-r--r-- 1 runner runner  5753 Nov 29 04:51 golden-diff.yml
+-rw-r--r-- 1 runner runner  7350 Nov 29 04:51 stop-confirm-probe.yml
+boot-diag-pre.sh EXISTS
+
+Le dépôt cible est le répertoire de travail, déjà sur la bonne branche. J'examine l'état actuel et les commits.
+$ git show 2d0c2f3 --stat; echo "===="; git show 2d0c2f3 -- .github/workflows/artemis-staging-e2e.yml | head -200; echo "===="; git show 2d0c2f3 --name-only; echo "===="; git diff 581574c..2d0c2f3 --stat
+commit 2d0c2f3930dc8de942e5dfdd62da1d67effe6108
+Author: Papa Diop <76528706+LordThiouk@users.noreply.github.com>
+Date:   Sun Nov 29 04:56:48 2026 +0000
+
+    fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+    
+    - emulator-options : ternaire lot/lane-a passe de angle_indirect a swangle_indirect
+    - pre-emulator-launch-script : bloc inline remplace par une seule ligne
+      (android-emulator-runner execute chaque ligne YAML en sh -c separe)
+    - e2e/boot-diag-pre.sh copie de 63a6136 (PR #18) : hw.camera.back=virtualscene,
+      hw.camera.front=emulated, hw.gpu.enabled=yes, hw.gpu.mode=swangle_indirect
+    - -camera-back inchange ; aucun merge PR #18/#19, aucun essai 5.
+
+ .github/workflows/artemis-staging-e2e.yml | 18 +++--------------
+ e2e/boot-diag-pre.sh                      | 32 +++++++++++++++++++++++++++++++
+ 2 files changed, 35 insertions(+), 15 deletions(-)
+====
+commit 2d0c2f3930dc8de942e5dfdd62da1d67effe6108
+Author: Papa Diop <76528706+LordThiouk@users.noreply.github.com>
+Date:   Sun Nov 29 04:56:48 2026 +0000
+
+    fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+    
+    - emulator-options : ternaire lot/lane-a passe de angle_indirect a swangle_indirect
+    - pre-emulator-launch-script : bloc inline remplace par une seule ligne
+      (android-emulator-runner execute chaque ligne YAML en sh -c separe)
+    - e2e/boot-diag-pre.sh copie de 63a6136 (PR #18) : hw.camera.back=virtualscene,
+      hw.camera.front=emulated, hw.gpu.enabled=yes, hw.gpu.mode=swangle_indirect
+    - -camera-back inchange ; aucun merge PR #18/#19, aucun essai 5.
+
+diff --git a/.github/workflows/artemis-staging-e2e.yml b/.github/workflows/artemis-staging-e2e.yml
+index baa29db..9675490 100644
+--- a/.github/workflows/artemis-staging-e2e.yml
++++ b/.github/workflows/artemis-staging-e2e.yml
+@@ -322,28 +322,16 @@ jobs:
+           ram-size: 6144
+           cores: 3
+           disable-animations: true
+-          # Papa 12:15 : lot → G1 angle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
++          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+           # P0_DEFAULT / seuils inchangés — seul le backend GPU/caméra de l'AVD change.
+           emulator-options: >-
+             -no-window
+-            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'angle_indirect' || 'swiftshader_indirect' }}
++            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+             -noaudio
+             -no-boot-anim
+             -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }}
+             -no-snapshot
+-          pre-emulator-launch-script: |
+-            set -euo pipefail
+-            AVD="${ANDROID_AVD_HOME:-$HOME/.android}/avd/test.avd"
+-            CFG="$AVD/config.ini"
+-            if [ "${{ inputs.scenario }}" = "lot" ] && [ -f "$CFG" ]; then
+-              sed -i '/^hw\.camera\.back=/d' "$CFG"
+-              sed -i '/^hw\.camera\.front=/d' "$CFG"
+-              echo 'hw.camera.back=virtualscene' >> "$CFG"
+-              echo 'hw.camera.front=emulated' >> "$CFG"
+-              echo "pre-emu: patched $CFG → $(grep hw.camera "$CFG" | tr '\n' ' ')"
+-            else
+-              echo "pre-emu: skip virtualscene patch (scenario=${{ inputs.scenario }} cfg=$CFG)"
+-            fi
++          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+           script: bash e2e/ci-opencode-run.sh run
+ 
+       - name: Publier le diagnostic texte (non chiffré, sans captures)
+====
+commit 2d0c2f3930dc8de942e5dfdd62da1d67effe6108
+Author: Papa Diop <76528706+LordThiouk@users.noreply.github.com>
+Date:   Sun Nov 29 04:56:48 2026 +0000
+
+    fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+    
+    - emulator-options : ternaire lot/lane-a passe de angle_indirect a swangle_indirect
+    - pre-emulator-launch-script : bloc inline remplace par une seule ligne
+      (android-emulator-runner execute chaque ligne YAML en sh -c separe)
+    - e2e/boot-diag-pre.sh copie de 63a6136 (PR #18) : hw.camera.back=virtualscene,
+      hw.camera.front=emulated, hw.gpu.enabled=yes, hw.gpu.mode=swangle_indirect
+    - -camera-back inchange ; aucun merge PR #18/#19, aucun essai 5.
+
+.github/workflows/artemis-staging-e2e.yml
+e2e/boot-diag-pre.sh
+====
+ .github/workflows/artemis-staging-e2e.yml | 18 +++--------------
+ e2e/boot-diag-pre.sh                      | 32 +++++++++++++++++++++++++++++++
+ 2 files changed, 35 insertions(+), 15 deletions(-)
+
+$ git show 63a6136:e2e/boot-diag-pre.sh 2>&1; echo "==== CURRENT ===="; cat e2e/boot-diag-pre.sh; echo "==== DIFF vs 63a6136 ===="; git diff 63a6136:e2e/boot-diag-pre.sh HEAD:e2e/boot-diag-pre.sh 2>&1 || diff <(git show 63a6136:e2e/boot-diag-pre.sh) e2e/boot-diag-pre.sh || true
+#!/usr/bin/env bash
+# Pre-emulator patch for boot_only diag.
+# Must be a single-file script: android-emulator-runner runs each YAML line as a separate sh -c.
+set -euo pipefail
+
+CFG=""
+for cand in \
+  "${ANDROID_AVD_HOME:-}/test.avd/config.ini" \
+  "$HOME/.android/avd/test.avd/config.ini" \
+  "${ANDROID_AVD_HOME:-}/avd/test.avd/config.ini"; do
+  if [ -n "${cand}" ] && [ -f "$cand" ]; then CFG="$cand"; break; fi
+done
+if [ -z "$CFG" ]; then
+  CFG=$(find "$HOME/.android" -path '*/test.avd/config.ini' 2>/dev/null | head -1 || true)
+fi
+
+echo "boot_only pre-emu CFG=${CFG:-MISSING} ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-unset}"
+if [ -z "$CFG" ] || [ ! -f "$CFG" ]; then
+  echo "pre-emu NO CFG yet — cannot patch"
+  exit 0
+fi
+
+sed -i '/^hw\.camera\.back=/d' "$CFG"
+sed -i '/^hw\.camera\.front=/d' "$CFG"
+sed -i '/^hw\.gpu\.mode=/d' "$CFG"
+sed -i '/^hw\.gpu\.enabled=/d' "$CFG"
+# Diag #3 (Papa 19:58): camera virtualscene + GPU swangle_indirect (pas angle_indirect).
+echo 'hw.camera.back=virtualscene' >> "$CFG"
+echo 'hw.camera.front=emulated' >> "$CFG"
+echo 'hw.gpu.enabled=yes' >> "$CFG"
+echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
+echo "pre-emu PATCHED: $(grep -E 'hw\.camera|hw\.gpu' "$CFG" | tr '\n' ' ')"
+==== CURRENT ====
+#!/usr/bin/env bash
+# Pre-emulator patch for boot_only diag.
+# Must be a single-file script: android-emulator-runner runs each YAML line as a separate sh -c.
+set -euo pipefail
+
+CFG=""
+for cand in \
+  "${ANDROID_AVD_HOME:-}/test.avd/config.ini" \
+  "$HOME/.android/avd/test.avd/config.ini" \
+  "${ANDROID_AVD_HOME:-}/avd/test.avd/config.ini"; do
+  if [ -n "${cand}" ] && [ -f "$cand" ]; then CFG="$cand"; break; fi
+done
+if [ -z "$CFG" ]; then
+  CFG=$(find "$HOME/.android" -path '*/test.avd/config.ini' 2>/dev/null | head -1 || true)
+fi
+
+echo "boot_only pre-emu CFG=${CFG:-MISSING} ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-unset}"
+if [ -z "$CFG" ] || [ ! -f "$CFG" ]; then
+  echo "pre-emu NO CFG yet — cannot patch"
+  exit 0
+fi
+
+sed -i '/^hw\.camera\.back=/d' "$CFG"
+sed -i '/^hw\.camera\.front=/d' "$CFG"
+sed -i '/^hw\.gpu\.mode=/d' "$CFG"
+sed -i '/^hw\.gpu\.enabled=/d' "$CFG"
+# Diag #3 (Papa 19:58): camera virtualscene + GPU swangle_indirect (pas angle_indirect).
+echo 'hw.camera.back=virtualscene' >> "$CFG"
+echo 'hw.camera.front=emulated' >> "$CFG"
+echo 'hw.gpu.enabled=yes' >> "$CFG"
+echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
+echo "pre-emu PATCHED: $(grep -E 'hw\.camera|hw\.gpu' "$CFG" | tr '\n' ' ')"
+==== DIFF vs 63a6136 ====
+
+Un commit `2d0c2f3` est déjà présent sur le tip `581574c`. Je vérifie son contenu contre le scope exact.
+$ set -e
+echo "=== 1. test -f e2e/boot-diag-pre.sh ==="
+test -f e2e/boot-diag-pre.sh && echo OK
+echo "=== 2. swangle_indirect in yml ==="
+grep -n 'swangle_indirect' .github/workflows/artemis-staging-e2e.yml
+echo "=== 3. angle_indirect in yml (doit être vide ou hors lot) ==="
+grep -n 'angle_indirect' .github/workflows/artemis-staging-e2e.yml || true
+echo "=== 4. pre-emulator-launch-script line ==="
+grep -n 'pre-emulator-launch-script: bash e2e/boot-diag-pre.sh' .github/workflows/artemis-staging-e2e.yml
+echo "=== 5. hw.camera.back=virtualscene in script ==="
+grep -n 'hw.camera.back=virtualscene' e2e/boot-diag-pre.sh
+echo "=== 6. hw.gpu.mode=swangle_indirect in script ==="
+grep -n 'hw.gpu.mode=swangle_indirect' e2e/boot-diag-pre.sh
+echo "=== 7. bash -n ==="
+bash -n e2e/boot-diag-pre.sh && echo "bash -n OK"
+echo "=== camera-back line (doit être inchangé) ==="
+grep -n 'camera-back' .github/workflows/artemis-staging-e2e.yml
+echo "=== angle_indirect remaining anywhere ==="
+grep -rn 'angle_indirect' .github/workflows/ e2e/boot-diag-pre.sh 2>/dev/null | grep -v swangle || true
+echo "=== ALL CHECKS DONE ==="
+=== 1. test -f e2e/boot-diag-pre.sh ===
+OK
+=== 2. swangle_indirect in yml ===
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+=== 3. angle_indirect in yml (doit être vide ou hors lot) ===
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+=== 4. pre-emulator-launch-script line ===
+334:          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
+=== 5. hw.camera.back=virtualscene in script ===
+28:echo 'hw.camera.back=virtualscene' >> "$CFG"
+=== 6. hw.gpu.mode=swangle_indirect in script ===
+31:echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
+=== 7. bash -n ===
+bash -n OK
+=== camera-back line (doit être inchangé) ===
+332:            -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }}
+=== angle_indirect remaining anywhere ===
+=== ALL CHECKS DONE ===
+
+$ ls -la MEMORY/WORK/ 2>/dev/null; ls -la MEMORY/WORK/20261123-galass-emu-golden-anti-regression/ 2>/dev/null; ls -la /home/runner/work/lifeos-ci/lifeos-ci/lifeos 2>/dev/null; find /home/runner/work -maxdepth 6 -path '*20261123-galass-emu*' 2>/dev/null; which ISATool 2>/dev/null; ls ~/.claude/LIFEOS/TOOLS/ISATool* 2>/dev/null; command -v bun
+total 12
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 .
+drwxr-xr-x 3 runner runner 4096 Nov 29 04:51 ..
+drwxr-xr-x 2 runner runner 4096 Nov 29 04:51 20261123-galass-emu-golden-anti-regression
+total 32
+drwxr-xr-x 2 runner runner  4096 Nov 29 04:51 .
+drwxr-xr-x 3 runner runner  4096 Nov 29 04:51 ..
+-rw-r--r-- 1 runner runner 21874 Nov 29 04:51 ISA.md
+total 184
+dr-xr-xr-x  16 runner runner  4096 Nov 29 04:51 .
+drwxr-xr-x   5 runner runner  4096 Nov 29 04:51 ..
+dr-xr-xr-x   7 runner runner  4096 Nov 29 04:51 .git
+dr-xr-xr-x   4 runner runner  4096 Nov 29 04:51 .github
+-r--r--r--   1 runner runner   535 Nov 29 04:51 .gitignore
+-r--r--r--   1 runner runner   126 Nov 29 04:51 .sops.yaml
+-r--r--r--   1 runner runner  5502 Nov 29 04:51 CLAUDE.md
+-r--r--r--   1 runner runner  1487 Nov 29 04:51 ISA.md
+dr-xr-xr-x  14 runner runner  4096 Nov 29 04:51 LIFEOS
+dr-xr-xr-x   3 runner runner  4096 Nov 29 04:51 MEMORY
+-r--r--r--   1 runner runner   591 Nov 29 04:51 README.md
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 Workflows
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 agents
+-r--r--r--   1 runner runner   543 Nov 29 04:51 bun.lock
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 commands
+dr-xr-xr-x   5 runner runner  4096 Nov 29 04:51 hooks
+dr-xr-xr-x   7 runner runner  4096 Nov 29 04:51 opencode
+-r--r--r--   1 runner runner   383 Nov 29 04:51 package.json
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 rules
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 scripts
+dr-xr-xr-x   2 runner runner  4096 Nov 29 04:51 secrets
+-r--r--r--   1 runner runner 72246 Nov 29 04:51 settings.template.json
+dr-xr-xr-x 188 runner runner 12288 Nov 29 04:51 skills
+dr-xr-xr-x 236 runner runner 12288 Nov 29 04:51 skills-shared
+/home/runner/work/lifeos-ci/lifeos-ci/target/MEMORY/WORK/20261123-galass-emu-golden-anti-regression
+/home/runner/work/_temp/oc-agent/home/.claude/LIFEOS/TOOLS/ISATool.ts
+/home/runner/work/_temp/oc-agent/home/.claude/LIFEOS/TOOLS/ISAToolHumanTick.test.ts
+/home/runner/work/_temp/oc-agent/home/.claude/LIFEOS/TOOLS/ISAToolScopeLog.test.ts
+/usr/local/bin/bun
+
+$ # Verify scope: only the two files changed vs tip 581574c; no other forbidden files
+git diff --name-only 581574c..HEAD
+echo "---"
+git diff --name-only origin/main..HEAD 2>/dev/null | head -50 || true
+echo "--- forbidden files check ---"
+git diff --name-only 581574c..HEAD | grep -E '_agent-run\.yml|test\.yml|Rider|Driver|backend' || echo "no forbidden files in commit"
+echo "--- PR merge check: is 63a6136 or PR19 content merged? ---"
+git log --oneline 581574c..HEAD
+echo "--- working tree ---"
+git status --porcelain
+echo "--- ahead count ---"
+git rev-list --count origin/cursor/e2e-lot-l5-admin-wire-e410..HEAD 2>/dev/null || true
+git log --oneline origin/cursor/e2e-lot-l5-admin-wire-e410..HEAD 2>/dev/null || true
+.github/workflows/artemis-staging-e2e.yml
+e2e/boot-diag-pre.sh
+---
+.github/workflows/artemis-boot-diag.yml
+.github/workflows/artemis-staging-e2e.yml
+.github/workflows/golden-diff.yml
+.github/workflows/stop-confirm-probe.yml
+MEMORY/WORK/20261123-galass-emu-golden-anti-regression/ISA.md
+e2e/LOT_L6_GAPS.md
+e2e/api_flow.py
+e2e/b3_order.py
+e2e/boot-diag-report.sh
+e2e/ci-opencode-run.sh
+e2e/compose_order.py
+e2e/lot_flow.sh
+e2e/probe_close_rides.py
+e2e/probe_stop_confirm.sh
+e2e/report.py
+e2e/review-l5-admin-mask.md
+e2e/run.sh
+e2e/tests/test_ci_direct_harness.py
+e2e/tests/test_crash_recovery.py
+e2e/tests/test_diag_driver_assign.py
+e2e/tests/test_driver_open_ride_via_card.py
+e2e/tests/test_l5_admin_mask.sh
+e2e/tests/test_markers.py
+e2e/tests/test_offer_window.py
+e2e/tests/test_p0_lot.py
+e2e/tests/test_report.py
+e2e/tests/test_smoke_log.py
+e2e/tests/test_stop_confirm_ui.py
+e2e/tests/test_stop_diag_markers.py
+e2e/tests/test_stop_logcat.py
+e2e/tests/test_stop_prime_order.py
+e2e/tests/test_stop_prime_real_coords.py
+e2e/ui.sh
+goldens/README.md
+goldens/board.py
+goldens/gate.sh
+--- forbidden files check ---
+no forbidden files in commit
+--- PR merge check: is 63a6136 or PR19 content merged? ---
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+--- working tree ---
+--- ahead count ---
+1
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+
+Le travail est déjà committé. Je lance la vérification locale complète et vérifie l'ISA.
