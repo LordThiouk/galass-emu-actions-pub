@@ -74,9 +74,30 @@ def _is_counter(key_field, value):
     return bool(m) and m.group(1).lower().endswith("token") and value.isdigit()
 
 
+def _staging_hosts():
+    """Staging host(s) taken from the environment (STAGING_HOST, BASE, URL).
+
+    GitHub masks secret values in the Actions log, but not inside uploaded
+    artifact files — so the public smoke log must mask them itself.
+    """
+    hosts = set()
+    for name in ("STAGING_HOST", "BASE", "GALASS_STAGING_URL"):
+        raw = os.environ.get(name, "").strip()
+        if not raw:
+            continue
+        host = raw.split("://", 1)[-1].split("/", 1)[0].strip()
+        if len(host) >= 4:
+            hosts.add(host)
+            hosts.add(host.split(":", 1)[0])
+    return sorted((h for h in hosts if len(h) >= 4), key=len, reverse=True)
+
+
 def sanitize(text):
     """Return `text` with ride ids, credentials and phone numbers masked."""
-    out = mask_path(text)  # same route table as the api_flow `path` field
+    out = text
+    for host in _staging_hosts():
+        out = out.replace(host, "<STAGING>")
+    out = mask_path(out)  # same route table as the api_flow `path` field
     out = _BEARER.sub(lambda m: f"{m.group(1)} {REDACTED}", out)
     out = _JWT.sub(REDACTED, out)
     out = _KV.sub(

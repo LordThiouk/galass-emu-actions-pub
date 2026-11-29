@@ -340,6 +340,11 @@ jobs:
         with:
           name: staging-e2e-diag-text
           path: |
+            ${{ env.OUT }}/summary.md
+            ${{ env.OUT }}/report.json
+            ${{ env.OUT }}/ui/*.xml
+            ${{ env.OUT }}/diag/dbg-*.xml
+            ${{ env.OUT }}/diag/dbg-*.logcat
             e2e-out/summary.md
             e2e-out/report.json
             e2e-out/ui/*.xml
@@ -352,7 +357,11 @@ jobs:
         if: always()
         env: {PASS: "${{ secrets.E2E_ARCHIVE_PASS }}"}
         run: |
-          mkdir -p e2e-out; tar czf ev.tgz e2e-out
+          # OUT = e2e-out-<lane>-<scenario>: archiving only e2e-out shipped an empty
+          # archive (essai 7: 569 bytes) and lost logcat + crash evidence.
+          mkdir -p e2e-out
+          dirs="e2e-out"; [ -d "$OUT" ] && [ "$OUT" != "e2e-out" ] && dirs="$dirs $OUT"
+          tar czf ev.tgz $dirs
           printf '%s' "$PASS" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o evidence.tgz.gpg ev.tgz
           rm -f ev.tgz
       - uses: actions/upload-artifact@v4
@@ -366,7 +375,7 @@ jobs:
         if: always()
         run: |
           echo "## Verdict" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f e2e-out/verdict.txt ]; then head -n 20 e2e-out/verdict.txt >> "$GITHUB_STEP_SUMMARY"; else echo "FAIL" >> "$GITHUB_STEP_SUMMARY"; echo "verdict.txt absent" >> "$GITHUB_STEP_SUMMARY"; fi
+          v="$OUT/verdict.txt"; [ -f "$v" ] || v=e2e-out/verdict.txt; if [ -f "$v" ]; then head -n 20 "$v" >> "$GITHUB_STEP_SUMMARY"; else echo "FAIL" >> "$GITHUB_STEP_SUMMARY"; echo "verdict.txt absent" >> "$GITHUB_STEP_SUMMARY"; fi
           echo >> "$GITHUB_STEP_SUMMARY"
           echo "| étape | résultat |" >> "$GITHUB_STEP_SUMMARY"; echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f e2e-out/results.txt ]; then awk -F'|' '{print "| "$1" | "$2" |"}' e2e-out/results.txt >> "$GITHUB_STEP_SUMMARY"; else echo "| run | no results |" >> "$GITHUB_STEP_SUMMARY"; fi
+          r="$OUT/results.txt"; [ -f "$r" ] || r=e2e-out/results.txt; if [ -f "$r" ]; then awk -F'|' '{print "| "$1" | "$2" |"}' "$r" >> "$GITHUB_STEP_SUMMARY"; else echo "| run | no results |" >> "$GITHUB_STEP_SUMMARY"; fi

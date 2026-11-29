@@ -480,9 +480,29 @@ harness_has_verdict() {
   [ -f "${OUT}/report.json" ] || [ -f "${OUT}/results.txt" ]
 }
 
+# Preuves de plantage de l'émulateur (essai 7 : émulateur gelé, aucune trace).
+# Copiées dans $OUT, donc seulement dans l'archive chiffrée. Jamais bloquant.
+collect_emulator_crash() {
+  local d="$OUT/emu-crash"
+  mkdir -p "$d" 2>/dev/null || return 0
+  cp -r /tmp/android-runner/emu-crash-* "$d/" 2>/dev/null || true
+  {
+    echo "date=$(date -u +%FT%TZ)"
+    echo "adb_state=$(timeout 10 adb get-state 2>&1 | head -1)"
+    echo "--- processus émulateur"
+    ps -eo pid,etime,rss,cmd 2>/dev/null | grep -E 'qemu|emulator' | grep -v grep | cut -c1-200
+    echo "--- mémoire / charge"
+    free -m 2>&1; uptime 2>&1
+    echo "--- noyau (OOM / segfault)"
+    { sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null; } | grep -iE 'oom|out of memory|killed process|segfault|qemu' | tail -50
+  } > "$d/host-state.txt" 2>&1 || true
+  timeout 30 adb logcat -d -b all -v threadtime > "$d/logcat-final.log" 2>&1 || true
+}
+
 cmd_run() {
   local rc=0 eff=0
   mkdir -p "$OUT/screens" "$OUT/ui" "$OUT/logcat" "$OUT/artemis"
+  trap collect_emulator_crash EXIT
   : >> "$OUT/run.log"
   # Un modèle refusé ne doit pas tuer le script sans verdict : le harnais
   # direct ne dépend pas du modèle, seule la jambe de réparation en dépend.

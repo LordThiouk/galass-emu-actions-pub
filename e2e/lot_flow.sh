@@ -170,6 +170,7 @@ if [ -z "$STAGING_HOST_RESOLVED" ]; then
   STAGING_HOST_RESOLVED="${STAGING_HOST_RESOLVED%%/*}"
 fi
 PROD_HOST="galassapp.com"
+PROD_API_LITERAL="https://${PROD_HOST}/api/"  # same literal as run.sh (H10)
 STRINGS_DIR="$OUT/apk-strings"
 mkdir -p "$STRINGS_DIR"
 
@@ -184,13 +185,15 @@ for a in rider driver; do
     continue
   fi
   sf="$STRINGS_DIR/$a.txt"
-  strings "$apk" > "$sf" 2>/dev/null || true
+  # APK entries are compressed: `strings` on the raw zip never sees the baked-in
+  # API_BASE_URL. apk_strings.py reads kernel_blob/dex/libapp decompressed.
+  python3 "$SCRIPT_DIR/apk_strings.py" "$apk" > "$sf" 2>"$STRINGS_DIR/$a.err" || true
   if [ -z "$STAGING_HOST_RESOLVED" ]; then
     mark "apk-base-url-$a" FAIL "staging host unresolved (STAGING_HOST/BASE)"
   elif ! grep -qF "$STAGING_HOST_RESOLVED" "$sf"; then
-    mark "apk-base-url-$a" FAIL "APK $a does not embed staging host ($STAGING_HOST_RESOLVED)"
-  elif grep -qF "$PROD_HOST" "$sf"; then
-    mark "apk-base-url-$a" FAIL "APK $a embeds prod host ($PROD_HOST)"
+    mark "apk-base-url-$a" FAIL "APK $a does not embed staging host (<STAGING>)"
+  elif grep -qF "$PROD_API_LITERAL" "$sf"; then
+    mark "apk-base-url-$a" FAIL "APK $a embeds prod API ($PROD_API_LITERAL)"
   else
     mark "apk-base-url-$a" PASS "APK $a embeds staging, no prod host"
   fi
