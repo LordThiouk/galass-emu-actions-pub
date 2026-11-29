@@ -443,3 +443,785 @@ OC_MODEL_OK=1
     run_opencode || true
     set -e
 
+$ grep -n "lot-\|lot_\|P0_LOT\|aggregate\|worst\|_upsert" e2e/tests/test_report.py | head -60
+5:  * worst-wins aggregation per point (FAIL > SKIP > WARN > PASS)
+76:def test_worst_wins_per_point():
+85:    agg = {r["point"]: r["result"] for r in report.aggregate(rows)}
+
+$ sed -n '70,100p' e2e/tests/test_report.py; echo ---; sed -n '300,345p' e2e/report.py
+fh.write(PNG8[:size] if size <= 8 else PNG8 + b"0" * (size - 8))
+    return out
+
+
+# ------------------------------------------------------------------ cases
+@case
+def test_worst_wins_per_point():
+    import report
+
+    rows = [{"point": "a", "result": "PASS", "detail": "ok"},
+            {"point": "a", "result": "WARN", "detail": "late warn"},
+            {"point": "b", "result": "PASS", "detail": "ok"},
+            {"point": "b", "result": "FAIL", "detail": "boom"},
+            {"point": "c", "result": "SKIP", "detail": "skip"},
+            {"point": "c", "result": "PASS", "detail": "late pass"}]
+    agg = {r["point"]: r["result"] for r in report.aggregate(rows)}
+    assert agg == {"a": "WARN", "b": "FAIL", "c": "SKIP"}, agg
+
+
+@case
+def test_p0_warn_and_skip_make_verdict_fail():
+    import report
+
+    out = make_out([
+        ("rider-home-loaded", "FAIL", "not attempted (harness)"),
+        ("rider-rating", "WARN", "marker absent"),
+        ("driver-summary", "SKIP", "artemis disabled"),
+        ("no-prod-calls", "PASS", "0 hits"),
+    ], captures=[
+        {"name": "30-rider-rating", "point": "rider-rating", "marker": "+Notez"},
+        {"name": "43-driver-summary", "point": "driver-summary", "marker": "+Gains"},
+---
+    problems = []
+    for point, cap in zip(B2_POINTS, (offer, ride)):
+        if cap is None:
+            problems.append(f"{point} missing")
+        elif cap.get("status") != "MATCH":
+            problems.append(f"{point} {cap.get('status')}")
+    if offer and ride:
+        same_dump = (offer.get("dump_sha256")
+                     and offer.get("dump_sha256") == ride.get("dump_sha256"))
+        same_png = ((offer.get("png_sha256") or "")
+                    and offer.get("png_sha256") == ride.get("png_sha256"))
+        # 35b/37 peuvent être le même écran Driver ; le signal B2 est offre vs course,
+        # pas l'identité des pixels in-ride. On tolère la paire revisited explicite.
+        if same_dump and not _revisited(B2_POINTS[0], B2_POINTS[1]):
+            problems.append("same dump")
+        if same_png and not _revisited(B2_POINTS[0], B2_POINTS[1]):
+            problems.append("same png")
+    if ride and "-refuser" not in str(ride.get("marker", "")).lower():
+        problems.append("in-ride marker lacks -REFUSER")
+    return problems
+
+
+def _upsert(points, point, result, detail):
+    for row in points:
+        if row["point"] == point:
+            if RANK[result] >= RANK[row["result"]]:
+                row["result"], row["detail"] = result, detail
+            return
+    points.append({"point": point, "result": result, "detail": detail})
+
+
+def build(out_dir, p0=None):
+    p0 = [p for p in (p0 if p0 is not None else P0_DEFAULT)]
+    if not p0:
+        # S1: a run that declares no P0 points proves nothing, and must not pass.
+        p0 = list(P0_DEFAULT)
+    p0_set = set(p0)
+    raw_path = os.path.join(out_dir, "results-raw.txt")
+    try:
+        with open(raw_path, encoding="utf-8") as fh:
+            raw = fh.read()
+    except OSError:
+        raw = ""
+
+    rows = parse_rows(raw)
+    seen = {r["point"] for r in rows}
+
+→ Read e2e/report.py [limit=100, offset=336]
+
+$ grep -rn "smoke_log.sh\|dirname \"\$0\"\|SCRIPT_DIR\|logcat_has_fatal\|report.py" e2e/tests/*.py e2e/tests/*.sh | head -40
+e2e/tests/test_ci_direct_harness.py:13:report.json/verdict.txt produits par report.py.
+e2e/tests/test_ci_direct_harness.py:160:# report.py en CI : ARTEMIS_DISABLE=1 force les points NON-P0 (llm-vision,
+e2e/tests/test_ci_direct_harness.py:161:# artemis-smoke) en SKIP -> report.py rend PASS_WITH_WARNINGS alors que les
+e2e/tests/test_ci_direct_harness.py:430:    """report.py rend PASS_WITH_WARNINGS (SKIP non-P0) : PASS/0 attendu.
+e2e/tests/test_device_stability.py:10:REPORT = open(os.path.join(ROOT, "report.py"), encoding="utf-8").read()
+e2e/tests/test_device_stability.py:104:    r = subprocess.run(["python3", os.path.join(ROOT, "report.py"), d], capture_output=True, text=True)
+e2e/tests/test_diag_driver_assign.py:289:    report = text.rindex('"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"')
+e2e/tests/test_markers.py:520:    rep = t.index('"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"')
+e2e/tests/test_markers.py:733:def test_report_py_replaces_inline_report_block():
+e2e/tests/test_markers.py:735:    assert "e2e/report.py" in body, "report.py n'est pas appelé par run.sh"
+e2e/tests/test_report.py:2:"""TDD spec for e2e/report.py — run with `python3 e2e/tests/test_report.py`.
+e2e/tests/test_report.py:588:    proc = subprocess.run([sys.executable, os.path.join(ROOT, "report.py"), out,
+e2e/tests/test_report.py:599:    report.py doit l'afficher sans le compter comme warn/skip."""
+e2e/tests/test_smoke_log.py:242:         os.path.join(ROOT, "smoke_log.sh"), err],
+e2e/tests/test_smoke_log.py:259:    smoke_sh = text("smoke_log.sh")
+e2e/tests/test_smoke_log.py:273:         os.path.join(ROOT, "smoke_log.sh"), line],
+e2e/tests/test_snap_sidecar.py:7:Why this file exists (run 44354825315): `report.py` marks a capture INVALID when
+e2e/tests/test_snap_sidecar.py:15:    launcher, so `report.py` reported "capture invalid: foreground … != package"
+e2e/tests/test_watchdog.py:85:    assert "report.py" in fn.group(0) and "exit 124" in fn.group(0), \
+e2e/tests/test_l5_admin_mask.sh:6:ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+
+$ sed -n '270,305p' e2e/tests/test_diag_driver_assign.py; echo "=== markers 500-535 ==="; sed -n '500,535p' e2e/tests/test_markers.py
+text = run_text()
+    sonde = text.index("api assign_pre")
+    assert text.index("bug-b2-offer-stops") < sonde, "sonde PRE avant la fin du bloc B2"
+    assert sonde < text.index("# S10:"), "sonde PRE après le commentaire S10"
+
+
+@case
+def test_marker_between_declines_and_rider_capture():
+    text = run_text()
+    mark = text.index("mark diag-driver-assign")
+    assert text.index("[ \"$declines_pre\" -lt 0 ]") < mark, "marqueur avant la fenêtre S10"
+    assert mark < text.index("cap rider-driver-assigned"), "marqueur après la capture rider"
+    # les deux seules tentatives api accept restent avant le marqueur
+    assert max(i for i in range(len(text)) if text.startswith("api accept", i)) < mark
+
+
+@case
+def test_reprise_is_a_log_after_the_report_never_a_mark():
+    text = run_text()
+    report = text.rindex('"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"')
+    reprise = text.index("diag-driver-assign:", report)
+    assert "asg=" in text[reprise:reprise + 300], text[reprise:reprise + 300]
+    # jamais de mark après le dernier flush : le digest est déjà écrit
+    assert text.rindex("flush_results") > text.index("mark diag-driver-assign")
+    assert text.count("diag-driver-assign:") == 1, text.count("diag-driver-assign:")
+
+
+def main():
+    failed = 0
+    for fn in CASES:
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - test harness
+            failed += 1
+            print(f"FAIL {fn.__name__}: {type(exc).__name__}: {exc}")
+        else:
+=== markers 500-535 ===
+    t = run_text()
+    a = t.index('"Prise en charge du client"')
+    d = t.index('dialog_confirm "$DRIVER_PKG" "Confirmer" "Annuler"')
+    w = t.index('wait_ui "$DRIVER_PKG" 25 "$MARK_driver_running_stop1"')
+    assert a < d < w
+
+
+@case
+def test_pickup_diag_captures_backend_status_right_after_the_tap():
+    """Diag 37/38/39 : le statut backend est lu JUSTE après le tap « Confirmer », et
+    re-signalé en dernière ligne du run (sinon il sort du tail borné des logs).
+    status=2 → start UI jamais reçu ; status=3 → reçu, bug de rafraîchissement Driver."""
+    t = run_text()
+    d = t.index('dialog_confirm "$DRIVER_PKG" "Confirmer" "Annuler"')
+    r = t.index("ride_state", d)
+    c = t.index("PICKUP_START_STATUS=$(sed -n", r)
+    m = t.index('mark pickup-backend-status WARN', c)
+    assert d < r < c < m, "l'ordre tap → state → capture → mark doit tenir"
+    assert "status=3" in t and "status=2" in t, "les deux hypothèses doivent être nommées"
+    # re-signalé après le rapport : la dernière ligne du log reste lisible dans un tail
+    rep = t.index('"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"')
+    diag = t.index("diag final pickup:", rep)
+    assert 'start_status=${PICKUP_START_STATUS:-inconnu}' in t[diag:diag + 400]
+    # le diag ne touche aucun point P0 ni aucun verdict
+    p0 = re.search(r'P0_POINTS="([^"]+)"', t, re.S).group(1)
+    assert "pickup-backend-status" not in p0
+
+
+@case
+def test_driver_stop_button_is_confirmer_l_arret_not_terminer_l_arret():
+    """Galass_Driver my_strings.confirmStop = « Confirmer l'arrêt » ; aucun « Terminer l'arrêt »."""
+    t = run_text()
+    ui = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui.sh")).read()
+    assert '"Confirmer l\'arrêt")' in ui[ui.index("driver_stop_confirm_ui() {"):], "tap du bouton réel (parent cliquable)"
+    assert 'driver_stop_confirm_ui "$DRIVER_PKG" "$n"' in t
+    assert "Terminer l'arrêt" not in t.replace("Terminer l'arrêt » n'existe", "").replace("« Terminer l'arrêt »", ""), \
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -2,8 +2,13 @@
+ # Staging-only LOT scenario (camera / KYC) — Papa GO 10:20.
+ # Distinct from multistop e2e/run.sh. Uses P0_LOT only; never mutates P0_DEFAULT.
+ set -uo pipefail
+ 
++# Resolve once: every helper/report call is addressed by absolute path so the
++# harness behaves identically whatever the caller's cwd.
++SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
++
+ : "${BASE:?BASE is required (staging API, no prod)}"
+ : "${DEV_TOKEN:?DEV_TOKEN is required}"
+ 
+ RIDER_ID="${RIDER_ID:-900306}"
+
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -18,9 +18,9 @@
+ DRIVER_PKG="sn.galass.galassdriver"
+ APK_RIDER="${APK_RIDER:-apk/rider/app-debug.apk}"
+ APK_DRIVER="${APK_DRIVER:-apk/driver/app-debug.apk}"
+ PY="${PY:-python3}"
+-. "$(dirname "$0")/smoke_log.sh"
++. "$SCRIPT_DIR/smoke_log.sh"
+ 
+ mkdir -p "$OUT"
+ rm -rf "$OUT"/screens "$OUT"/ui "$OUT"/state.json "$OUT"/results-raw.txt \
+        "$OUT"/results-live.txt "$OUT"/captures.txt "$OUT"/ui-flags.txt \
+
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -31,10 +31,10 @@
+ : > "$OUT/results-live.txt"
+ : > "$OUT/captures.txt"
+ 
+ declare -a RESULTS=()
+-. "$(dirname "$0")/ui.sh"
+-. "$(dirname "$0")/device_prep.sh"
++. "$SCRIPT_DIR/ui.sh"
++. "$SCRIPT_DIR/device_prep.sh"
+ 
+ log() {
+   local line
+   line=$(printf '[lot %s] %s' "$(date -u +%H:%M:%S)" "$*")
+
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -144,11 +144,20 @@
+ revoke_camera() {
+   adb shell pm revoke "$1" android.permission.CAMERA >/dev/null 2>&1 || true
+ }
+ 
++# Byte offset of the current logcat stream. Each step records it before acting so
++# a FATAL from an earlier step can never be attributed to the next one.
++logcat_offset() {
++  local f="${1:-$LOG_FILE}" n
++  n=$(wc -c < "$f" 2>/dev/null | tr -d '[:space:]')
++  printf '%s\n' "${n:-0}"
++}
++
+ logcat_has_fatal() {
+-  local pkg="$1"
+-  grep -a -E "FATAL EXCEPTION|AndroidRuntime" "$LOG_FILE" 2>/dev/null \
++  local pkg="$1" offset="${2:-0}"
++  tail -c +"$((offset + 1))" "$LOG_FILE" 2>/dev/null \
++    | grep -a -E "FATAL EXCEPTION|AndroidRuntime" 2>/dev/null \
+     | grep -a -F "$pkg" >/dev/null 2>&1
+ }
+ 
+ # ------------------------------------------------------------------ preflight
+
+
+Now the logcat offset helpers:
+→ Read e2e/lot_flow.sh [limit=28, offset=160]
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -162,26 +162,44 @@
+ 
+ # ------------------------------------------------------------------ preflight
+ mark api-preflight PASS "lot scenario bootstrap"
+ 
++# Staging host: STAGING_HOST wins (set by the workflow), else derive from BASE.
++STAGING_HOST_RESOLVED="${STAGING_HOST:-}"
++if [ -z "$STAGING_HOST_RESOLVED" ]; then
++  STAGING_HOST_RESOLVED="${BASE#*://}"
++  STAGING_HOST_RESOLVED="${STAGING_HOST_RESOLVED%%/*}"
++fi
++PROD_HOST="galassapp.com"
++STRINGS_DIR="$OUT/apk-strings"
++mkdir -p "$STRINGS_DIR"
++
++# Never pipe strings into `grep -q` under `set -o pipefail`: grep's early exit
++# sends SIGPIPE to strings and the whole pipeline looks like a failure. Dump to a
++# file first, then grep the file.
+ for a in rider driver; do
+   apk_var="APK_$(echo "$a" | tr '[:lower:]' '[:upper:]')"
+   apk="${!apk_var}"
+-  if [ -f "$apk" ] && strings "$apk" 2>/dev/null | grep -qF "${BASE#*://}"; then
+-    mark "apk-base-url-$a" PASS "APK $a embeds staging"
++  if [ ! -f "$apk" ]; then
++    mark "apk-base-url-$a" FAIL "APK $a missing ($apk)"
++    continue
++  fi
++  sf="$STRINGS_DIR/$a.txt"
++  strings "$apk" > "$sf" 2>/dev/null || true
++  if [ -z "$STAGING_HOST_RESOLVED" ]; then
++    mark "apk-base-url-$a" FAIL "staging host unresolved (STAGING_HOST/BASE)"
++  elif ! grep -qF "$STAGING_HOST_RESOLVED" "$sf"; then
++    mark "apk-base-url-$a" FAIL "APK $a does not embed staging host ($STAGING_HOST_RESOLVED)"
++  elif grep -qF "$PROD_HOST" "$sf"; then
++    mark "apk-base-url-$a" FAIL "APK $a embeds prod host ($PROD_HOST)"
+   else
+-    # soft: strings may miss; do not invent FAIL if APK exists
+-    if [ -f "$apk" ]; then
+-      mark "apk-base-url-$a" PASS "APK $a present (BASE check best-effort)"
+-    else
+-      mark "apk-base-url-$a" FAIL "APK $a missing"
+-    fi
++    mark "apk-base-url-$a" PASS "APK $a embeds staging, no prod host"
+   fi
+ done
+ if [ "$(printf '%s\n' "${RESULTS[@]}" | grep -c '^apk-base-url-.*|FAIL|')" = "0" ]; then
+-  mark apk-base-url PASS "Rider + Driver APK present"
++  mark apk-base-url PASS "Rider + Driver APKs target staging"
+ else
+-  mark apk-base-url FAIL "at least one APK missing"
++  mark apk-base-url FAIL "at least one APK missing staging base or embedding prod"
+ fi
+ 
+ # ------------------------------------------------------------------- device
+ ADB_TMO=300 adb wait-for-device
+
+
+$ grep -n "virtualscene\|AVD_CFG\|EMU_ARGS\|lot-camera-backend\|fail-fast" e2e/lot_flow.sh
+218:# virtualscene (Papa 07:42 essai 6) :
+219:# - ANDROID_AVD_HOME vaut déjà .../avd → AVD_CFG = $ANDROID_AVD_HOME/test.avd/config.ini (pas /avd/avd/).
+220:# - Preuve = config.ini hw.camera.back=virtualscene ET cmdline -camera-back virtualscene.
+223:  AVD_CFG="${ANDROID_AVD_HOME}/${AVD_NAME:-test}.avd/config.ini"
+225:  AVD_CFG="$HOME/.android/avd/${AVD_NAME:-test}.avd/config.ini"
+227:log "camera: AVD_CFG='$AVD_CFG'"
+229:if [ -f "$AVD_CFG" ]; then
+230:  HW_CAM=$(grep -E '^hw\.camera\.back=' "$AVD_CFG" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)
+233:  AVD_DIR=$(dirname "$AVD_CFG")
+237:# Preuve CLI : args du process émulateur (lancement a reçu -camera-back virtualscene).
+238:EMU_ARGS=$(ps -ww -eo args= 2>/dev/null | grep -E '[e]mulator .*-avd |[e]mulator .*-port ' | head -1 || true)
+240:if printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+virtualscene'; then
+241:  CLI_CAM="virtualscene"
+242:elif printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+none'; then
+244:elif printf '%s' "$EMU_ARGS" | grep -q -- '-camera-back'; then
+245:  CLI_CAM=$(printf '%s' "$EMU_ARGS" | sed -n 's/.*-camera-back[[:space:]]\+\([^[:space:]]*\).*/\1/p' | head -1)
+248:log "camera: emu_args_snippet='$(printf '%s' "$EMU_ARGS" | tr '\n' ' ' | cut -c1-220)'"
+250:DUMP_VS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || true)
+251:log "camera: hw.camera.back='${HW_CAM:-missing}' cli_camera_back='${CLI_CAM}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0} (dumpsys informatif)"
+252:if [ "${HW_CAM:-}" = "virtualscene" ] && [ "${CLI_CAM}" = "virtualscene" ]; then
+253:  mark lot-camera-backend PASS "virtualscene proven (config.ini + cli -camera-back; dumpsys=${DUMP_VS:-0} info)"
+255:  mark lot-camera-backend FAIL "camera-back=none — virtualscene inactive; STOP before retries"
+260:  mark lot-camera-backend FAIL "virtualscene not proven (hw='${HW_CAM:-missing}' cli='${CLI_CAM}') — fail-fast"
+
+→ Read e2e/lot_flow.sh [limit=50, offset=216]
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -214,11 +214,12 @@
+   exit 1
+ fi
+ mark emulator-boot PASS "$(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+ 
+-# virtualscene (Papa 07:42 essai 6) :
+-# - ANDROID_AVD_HOME vaut déjà .../avd → AVD_CFG = $ANDROID_AVD_HOME/test.avd/config.ini (pas /avd/avd/).
+-# - Preuve = config.ini hw.camera.back=virtualscene ET cmdline -camera-back virtualscene.
++# Camera backend (Papa 08:18 essai 7) :
++# - Autorité = config.ini hw.camera.back. La cmdline n'est qu'INFORMATIVE.
++# - Seul hw.camera.back=none (ou CLI none réellement vu) STOPpe le run.
++# - virtualscene prouvé mais CLI absente/autre → on continue L1–L6 (pas de fail-fast).
+ # - dumpsys = informatif seulement (Boot-diag #3 : indicateur inutile pour bloquer).
+ if [ -n "${ANDROID_AVD_HOME:-}" ]; then
+   AVD_CFG="${ANDROID_AVD_HOME}/${AVD_NAME:-test}.avd/config.ini"
+ else
+@@ -233,35 +234,32 @@
+   AVD_DIR=$(dirname "$AVD_CFG")
+   ls -la "$(dirname "$AVD_DIR")" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
+   ls -la "$AVD_DIR" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
+ fi
+-# Preuve CLI : args du process émulateur (lancement a reçu -camera-back virtualscene).
+-EMU_ARGS=$(ps -ww -eo args= 2>/dev/null | grep -E '[e]mulator .*-avd |[e]mulator .*-port ' | head -1 || true)
++# CLI informatif : le backend caméra est porté par le process qemu-system (pas `emulator`).
++QEMU_ARGS=$(ps -ww -eo args= 2>/dev/null | grep -E '[q]emu-system' || true)
+ CLI_CAM="missing"
+-if printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+virtualscene'; then
++if printf '%s' "$QEMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+virtualscene'; then
+   CLI_CAM="virtualscene"
+-elif printf '%s' "$EMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+none'; then
++elif printf '%s' "$QEMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+none'; then
+   CLI_CAM="none"
+-elif printf '%s' "$EMU_ARGS" | grep -q -- '-camera-back'; then
+-  CLI_CAM=$(printf '%s' "$EMU_ARGS" | sed -n 's/.*-camera-back[[:space:]]\+\([^[:space:]]*\).*/\1/p' | head -1)
++elif printf '%s' "$QEMU_ARGS" | grep -q -- '-camera-back'; then
++  CLI_CAM=$(printf '%s' "$QEMU_ARGS" | sed -n 's/.*-camera-back[[:space:]]\+\([^[:space:]]*\).*/\1/p' | head -1)
+   CLI_CAM="${CLI_CAM:-other}"
+ fi
+-log "camera: emu_args_snippet='$(printf '%s' "$EMU_ARGS" | tr '\n' ' ' | cut -c1-220)'"
++log "camera: qemu_args_snippet='$(printf '%s' "$QEMU_ARGS" | tr '\n' ' ' | cut -c1-220)'"
+ CAM_PROP=$(adb shell getprop qemu.camera.back 2>/dev/null | tr -d '\r' || true)
+ DUMP_VS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || true)
+-log "camera: hw.camera.back='${HW_CAM:-missing}' cli_camera_back='${CLI_CAM}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0} (dumpsys informatif)"
+-if [ "${HW_CAM:-}" = "virtualscene" ] && [ "${CLI_CAM}" = "virtualscene" ]; then
+-  mark lot-camera-backend PASS "virtualscene proven (config.ini + cli -camera-back; dumpsys=${DUMP_VS:-0} info)"
+-elif [ "${CLI_CAM}" = "none" ] || [ "${HW_CAM:-}" = "none" ]; then
++log "camera: hw.camera.back='${HW_CAM:-missing}' cli_camera_back='${CLI_CAM}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0} (cli/dumpsys informatif)"
++if [ "${CLI_CAM}" = "none" ] || [ "${HW_CAM:-}" = "none" ]; then
+   mark lot-camera-backend FAIL "camera-back=none — virtualscene inactive; STOP before retries"
+   flush_results
+-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
++  "$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"
+   exit 1
++elif [ "${HW_CAM:-}" = "virtualscene" ]; then
++  mark lot-camera-backend PASS "virtualscene proven by config.ini (cli='${CLI_CAM}' info; dumpsys=${DUMP_VS:-0} info)"
+ else
+-  mark lot-camera-backend FAIL "virtualscene not proven (hw='${HW_CAM:-missing}' cli='${CLI_CAM}') — fail-fast"
+-  flush_results
+-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
+-  exit 1
++  mark lot-camera-backend WARN "camera backend inconclusive (hw='${HW_CAM:-missing}' cli='${CLI_CAM}') — continuing L1–L6"
+ fi
+ 
+ adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
+ adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1
+
+
+→ Read e2e/lot_flow.sh [limit=75, offset=288]
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -285,10 +285,14 @@
+ clear_sys || true
+ tap_exact "Wait" >/dev/null 2>&1 || tap_exact "Close app" >/dev/null 2>&1 || true
+ 
+ # ------------------------------------------------------------------ install
+-ADB_TMO=600 adb install -r -t -g "$APK_RIDER" >/dev/null 2>&1 && r1=0 || r1=1
+-ADB_TMO=600 adb install -r -t -g "$APK_DRIVER" >/dev/null 2>&1 && r2=0 || r2=1
++# Keep adb install output in the log (never discard it): install failures are a
++# recurring harness signal.
++INSTALL_RIDER_OUT=$(ADB_TMO=600 adb install -r -t -g "$APK_RIDER" 2>&1) && r1=0 || r1=1
++while IFS= read -r line; do [ -n "$line" ] && log "install rider: $line"; done <<< "$INSTALL_RIDER_OUT"
++INSTALL_DRIVER_OUT=$(ADB_TMO=600 adb install -r -t -g "$APK_DRIVER" 2>&1) && r2=0 || r2=1
++while IFS= read -r line; do [ -n "$line" ] && log "install driver: $line"; done <<< "$INSTALL_DRIVER_OUT"
+ if [ $r1 -eq 0 ] && [ $r2 -eq 0 ]; then
+   mark apk-install PASS "Rider + Driver installed"
+ else
+   mark apk-install FAIL "rider_rc=$r1 driver_rc=$r2"
+@@ -298,32 +302,39 @@
+ write_prefs "$DRIVER_PKG" "${DRIVER_TOKEN:-}" "$DRIVER_ID" "E2E Driver Lot" "e2e.driver.lot@galass.sn" "+221700900223"
+ whitelist_battery "$DRIVER_PKG" "$RIDER_PKG"
+ 
+ # ================================================================== L1 / L2 Rider
++L1_OFF=$(logcat_offset)
+ grant_camera "$RIDER_PKG"
+ launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
+ # Navigate: Menu → Profil (best-effort FR strings)
+ try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
+ try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
+ try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
+ cap lot-rider-camera-ok L1-lot-rider-camera-ok "$RIDER_PKG" 25
+-if logcat_has_fatal "$RIDER_PKG"; then
++if logcat_has_fatal "$RIDER_PKG" "$L1_OFF"; then
+   mark lot-rider-camera-ok FAIL "FATAL in logcat after L1"
+ else
+   # cap already marked via MARK; if cap failed, leave FAIL
+   :
+ fi
+ 
++# `pm revoke` closes the app: relaunch, re-navigate, THEN trigger the photo and deny.
++L2_OFF=$(logcat_offset)
+ revoke_camera "$RIDER_PKG"
++launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
++try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
++try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
+ try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
+ # System permission dialog: Deny
+ try_tap "$RIDER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
+ cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
+-if logcat_has_fatal "$RIDER_PKG"; then
++if logcat_has_fatal "$RIDER_PKG" "$L2_OFF"; then
+   mark lot-rider-camera-denied FAIL "FATAL in logcat after L2"
+ fi
+ 
+ # ================================================================== L3 / L4 Driver
++L3_OFF=$(logcat_offset)
+ grant_camera "$DRIVER_PKG"
+ launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
+ try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
+ try_tap "$DRIVER_PKG" "Profil" "Modifier" || true
+@@ -337,13 +348,18 @@
+ try_tap "$DRIVER_PKG" "véhicule" "Infos véhicule" "Vérification véhicule" || true
+ try_tap "$DRIVER_PKG" "Prendre une photo" || true
+ cap lot-driver-camera-vehicle L3c-lot-driver-camera-vehicle "$DRIVER_PKG" 20
+ 
++# Same as Rider L2: `pm revoke` closes the app, so relaunch + re-navigate before deny.
++L4_OFF=$(logcat_offset)
+ revoke_camera "$DRIVER_PKG"
++launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
++try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
++try_tap "$DRIVER_PKG" "Profil" "Modifier" || true
+ try_tap "$DRIVER_PKG" "Prendre une photo" || true
+ try_tap "$DRIVER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
+ cap lot-driver-camera-denied L4-lot-driver-camera-denied "$DRIVER_PKG" 20
+-if logcat_has_fatal "$DRIVER_PKG"; then
++if logcat_has_fatal "$DRIVER_PKG" "$L4_OFF"; then
+   mark lot-driver-camera-denied FAIL "FATAL in logcat after L4"
+ fi
+ 
+ # ================================================================== L5 KYC admin
+
+
+→ Read e2e/lot_flow.sh [limit=30, offset=415]
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -425,9 +425,9 @@
+ kill "$LOGCAT_PID" 2>/dev/null || true
+ 
+ # Aligné sur run.sh : le code de sortie de log_scan est la vérité (stdout = détail).
+ # Bug essai 3 : case sur head stdout (« bytes=… ») → FAIL malgré prod_hits=0.
+-LOG_OUT=$(bash -c '. "$1"; log_scan "$2" "${3:-}" 200' _ e2e/logcheck.sh "$OUT/logcat/full.log" "${STAGING_HOST:-}")
++LOG_OUT=$(bash -c '. "$1"; log_scan "$2" "${3:-}" 200' _ "$SCRIPT_DIR/logcheck.sh" "$OUT/logcat/full.log" "${STAGING_HOST:-}")
+ LOG_RC=$?
+ case "$LOG_RC" in
+   0) mark no-prod-calls PASS "0 galassapp.com in logcat ($(printf '%s' "$LOG_OUT" | tr '\n' ' '))" ;;
+   3) mark no-prod-calls FAIL "galassapp.com in logcat: $(printf '%s' "$LOG_OUT" | tr '\n' ' ')" ;;
+
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -435,6 +435,6 @@
+   *) mark no-prod-calls FAIL "scan logcat rc=$LOG_RC: $(printf '%s' "$LOG_OUT" | tr '\n' ' ')" ;;
+ esac
+ 
+ flush_results
+-"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"; report_rc=$?
++"$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"; report_rc=$?
+ exit "$report_rc"
+
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && bash -n e2e/lot_flow.sh && echo "BASH_N_OK"; grep -n "e2e/report.py\|e2e/logcheck.sh\|dirname \"\$0\"\|> */dev/null 2>&1" e2e/lot_flow.sh
+BASH_N_OK
+61:launch() { adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+89:  adb shell "run-as $pkg mkdir -p shared_prefs" >/dev/null 2>&1
+117:  adb shell "run-as $pkg chmod 660 shared_prefs/FlutterSharedPreferences.xml" >/dev/null 2>&1 || true
+142:  adb shell pm grant "$1" android.permission.CAMERA >/dev/null 2>&1 || true
+145:  adb shell pm revoke "$1" android.permission.CAMERA >/dev/null 2>&1 || true
+160:    | grep -a -F "$pkg" >/dev/null 2>&1
+213:  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
+264:adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
+265:adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1
+266:adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1
+267:adb shell input keyevent 82 >/dev/null 2>&1
+268:adb shell svc power stayon true >/dev/null 2>&1
+269:adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+270:adb logcat -c >/dev/null 2>&1 || true
+284:ui_xml >/dev/null 2>&1 || true
+286:tap_exact "Wait" >/dev/null 2>&1 || tap_exact "Close app" >/dev/null 2>&1 || true
+
+→ Read e2e/lot_flow.sh [limit=10, offset=207]
+
+← Edit e2e/lot_flow.sh
+Index: /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+===================================================================
+--- /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
++++ /home/runner/work/lifeos-ci/lifeos-ci/target/e2e/lot_flow.sh
+@@ -209,9 +209,9 @@
+ done
+ if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+   mark emulator-boot FAIL "sys.boot_completed never reached 1"
+   flush_results
+-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
++  "$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"
+   exit 1
+ fi
+ mark emulator-boot PASS "$(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+ 
+
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && bash -n e2e/lot_flow.sh && echo "bash -n: OK" && python3 -m pytest e2e/tests/ -q 2>&1 | tail -40
+bash -n: OK
+/usr/bin/python3: No module named pytest
+
+$ which pytest pip pip3 2>/dev/null; python3 -m pip --version 2>&1 | head -2; ls /usr/lib/python3/dist-packages 2>/dev/null | grep -i pytest
+/usr/bin/pip
+/usr/bin/pip3
+pip 25.1.1 from /usr/lib/python3/dist-packages/pip (python 3.14)
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && pip install --quiet pytest 2>&1 | tail -5; python3 -m pytest --version 2>&1 | head -2
+WARNING: The scripts py.test and pytest are installed in '/home/runner/work/_temp/oc-agent/home/.local/bin' which is not on PATH.
+  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.
+pytest 9.2.0
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && python3 -m pytest e2e/tests/ -q 2>&1 | tail -50
+INTERNALERROR>     rep = yield
+INTERNALERROR>           ^^^^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/pluggy/_execution.py", line 147, in _multicall
+INTERNALERROR>     res = hook_impl.function(*args)
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/runner.py", line 408, in pytest_make_collect_report
+INTERNALERROR>     call = CallInfo.from_call(
+INTERNALERROR>         collect, "collect", reraise=(KeyboardInterrupt, SystemExit)
+INTERNALERROR>     )
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/runner.py", line 361, in from_call
+INTERNALERROR>     result: TResult | None = func()
+INTERNALERROR>                              ~~~~^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/runner.py", line 406, in collect
+INTERNALERROR>     return list(collector.collect())
+INTERNALERROR>                 ~~~~~~~~~~~~~~~~~^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/python.py", line 584, in collect
+INTERNALERROR>     self._register_setup_module_fixture()
+INTERNALERROR>     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/python.py", line 597, in _register_setup_module_fixture
+INTERNALERROR>     self.obj, ("setUpModule", "setup_module")
+INTERNALERROR>     ^^^^^^^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/python.py", line 310, in obj
+INTERNALERROR>     self._obj = obj = self._getobj()
+INTERNALERROR>                       ~~~~~~~~~~~~^^
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/python.py", line 581, in _getobj
+INTERNALERROR>     return importtestmodule(self.path, self.config)
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/python.py", line 528, in importtestmodule
+INTERNALERROR>     mod = import_path(
+INTERNALERROR>         path,
+INTERNALERROR>     ...<2 lines>...
+INTERNALERROR>         consider_namespace_packages=config.getini("consider_namespace_packages"),
+INTERNALERROR>     )
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/pathlib.py", line 640, in import_path
+INTERNALERROR>     importlib.import_module(module_name)
+INTERNALERROR>     ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+INTERNALERROR>   File "/usr/lib/python3.14/importlib/__init__.py", line 88, in import_module
+INTERNALERROR>     return _bootstrap._gcd_import(name[level:], package, level)
+INTERNALERROR>            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR>   File "<frozen importlib._bootstrap>", line 1406, in _gcd_import
+INTERNALERROR>   File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+INTERNALERROR>   File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+INTERNALERROR>   File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+INTERNALERROR>   File "/home/runner/work/_temp/oc-agent/home/.local/lib/python3.14/site-packages/_pytest/assertion/rewrite.py", line 185, in exec_module
+INTERNALERROR>     exec(co, module.__dict__)
+INTERNALERROR>     ~~~~^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR>   File "/home/runner/work/lifeos-ci/lifeos-ci/target/e2e/tests/test_base_guard.py", line 33, in <module>
+INTERNALERROR>     sys.exit(0 if ok == n else 1)
+INTERNALERROR>     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> SystemExit: 0
+
+no tests ran in 0.06s
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && grep -rn "pytest\|test_p0_lot\|test_report.py\|e2e/tests" .github/ MEMORY/ 2>/dev/null | head -30; echo "=== base_guard test ==="; cat e2e/tests/test_base_guard.py
+.github/workflows/artemis-staging-e2e.yml:57:          for t in e2e/tests/test_*.py; do echo "== $t"; python3 "$t"; done
+.github/workflows/artemis-staging-e2e.yml:71:      # Chaîne des échéances (vérifiée par e2e/tests) : watchdog 90 < step 100 < job 150.
+.github/workflows/artemis-staging-e2e.yml:311:          # Toute nouvelle spec e2e/tests/test_*.py tourne ici sans édition du workflow.
+.github/workflows/artemis-staging-e2e.yml:312:          for t in e2e/tests/test_*.py; do echo "== $t"; python3 "$t"; done
+MEMORY/WORK/20261123-galass-emu-golden-anti-regression/ISA.md:111:- Audit ISC-EMU 2026-11-28: 0/4 fermé ; `python3 e2e/tests/test_markers.py` = 75/75 ; `bash -n e2e/run.sh` OK ; `python3 -m py_compile e2e/report.py goldens/board.py` OK ; marqueurs Driver au tip = textes visibles (Arrêt N, Terminer la course, Medina/Fann), aucun `galass.driver.*`.
+=== base_guard test ===
+#!/usr/bin/env python3
+import os, subprocess, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from base_guard import check_base
+
+ALLOW = ["http://192.162.69.113:8080", "http://192.162.69.113:8080/",
+         "https://staging.example.net", "https://10.0.0.5:8443"]
+DENY = ["", "http://192.162.69.113", "http://192.162.69.113:80", "http://192.162.69.113:8081",
+        "https://192.162.69.113.galassapp.com", "http://other.example:8080", "http://example.com",
+        "https://galassapp.com", "https://staging.galassapp.com", "https://GalassApp.com/api",
+        "http://192.162.69.1130:8080", "http://192.162.69.11:8080", "http://1192.162.69.113:8080",
+        "http://192.162.69.113:[REDACTED]@evil.com", "http://user@192.162.69.113:8080",
+        "https://192.162.69.113:[REDACTED]@evil.com", "http://192.162.69.113:8080.evil.com",
+        "http://192.162.69.113:08080", "ftp://192.162.69.113:8080", "192.162.69.113:8080",
+        "http://192.162.69.113:8080?x=1", "http://192.162.69.113:8080#f",
+        "http://192.162.69.113:8080 ", "http://192.162.69.113:abc", "https://"]
+n = ok = 0
+for b in ALLOW:
+    n += 1; r = check_base(b)
+    if r is None: ok += 1
+    else: print(f"FAIL allow {b!r}: {r}")
+for b in DENY:
+    n += 1; r = check_base(b)
+    if r is not None: ok += 1
+    else: print(f"FAIL deny {b!r}")
+cli = os.path.join(os.path.dirname(HERE), "base_guard.py")
+for b, want in [("http://192.162.69.113:8080", 0), ("http://192.162.69.113", 1)]:
+    n += 1
+    if subprocess.run([sys.executable, cli, b], capture_output=True).returncode == want: ok += 1
+    else: print(f"FAIL cli {b!r}")
+print(f"\n{ok}/{n} base_guard cases passed")
+sys.exit(0 if ok == n else 1)
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && sed -n '1,70p' e2e/tests/test_report.py
+#!/usr/bin/env python3
+"""TDD spec for e2e/report.py — run with `python3 e2e/tests/test_report.py`.
+
+Covers the strict verdict rules the run must obey:
+  * worst-wins aggregation per point (FAIL > SKIP > WARN > PASS)
+  * any P0 WARN/SKIP => verdict FAIL
+  * a P0 point that was never executed => FAIL "not attempted (harness)"
+  * a P0 UI point with no MATCH sidecar => FAIL "not attempted (harness)"
+  * a MATCH capture whose dump repeats an earlier one without a negative
+    spec => FAIL "duplicate-state"
+Nothing here touches adb, the network, or the real run.
+"""
+import hashlib
+import json
+import os
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+RIDER_PKG = "sn.galass.galassrider"
+DRIVER_PKG = "sn.galass.galassdriver"
+EMPTY_SHA = hashlib.sha256(b"").hexdigest()
+PNG8 = b"\x89PNG\r\n\x1a\n"
+
+CASES = []
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def default_fg(point):
+    return DRIVER_PKG if point.startswith("driver-") else RIDER_PKG
+
+
+def make_out(rows, captures=()):
+    """Build a fake $OUT: results-raw.txt + screens/*.json sidecars."""
+    out = tempfile.mkdtemp(prefix="e2e-report-")
+    os.makedirs(os.path.join(out, "screens"), exist_ok=True)
+    with open(os.path.join(out, "results-raw.txt"), "w") as fh:
+        for r in rows:
+            fh.write("|".join(r) + "\n")
+    for i, cap in enumerate(captures):
+        name = cap.get("name") or f"{i:02d}-capture"
+        point = cap.get("point", "")
+        body = {
+            "name": name,
+            "point": point,
+            "status": cap.get("status", "MATCH"),
+            "marker": cap.get("marker", "+Anything"),
+            "dump_sha256": cap.get("dump_sha256", f"hash{i}"),
+            "png_sha256": cap.get("png_sha256", f"png{i}"),
+            "marker_source": cap.get("marker_source", "grounded"),
+            "fg_pkg": cap.get("fg_pkg") or default_fg(point),
+            "fg_source": cap.get("fg_source", "dumpsys"),
+            "labels": cap.get("labels", []),
+            "node_count": cap.get("node_count", 0),
+            "ts": cap.get("ts", ""),
+            "failed_spec": cap.get("failed_spec", ""),
+        }
+        with open(os.path.join(out, "screens", name + ".json"), "w") as fh:
+            json.dump(body, fh)
+        # png_bytes=None simulates a capture with no PNG at all
+        size = cap.get("png_bytes", 8)
+        if size is not None:
+            with open(os.path.join(out, "screens", name + ".png"), "wb") as fh:
+                fh.write(PNG8[:size] if size <= 8 else PNG8 + b"0" * (size - 8))
+
+$ cd /home/runner/work/lifeos-ci/lifeos-ci/target && python3 -m pytest e2e/tests/test_p0_lot.py e2e/tests/test_report.py -q 2>&1 | tail -30
+....................................                                     [100%]
+36 passed in 0.15s
+
