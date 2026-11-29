@@ -295,3 +295,70 @@ Index: /home/runner/work/lifeos-ci/lifeos-ci/target/.github/workflows/artemis-st
    if: always()
 
 
+→ Read .github/workflows/artemis-staging-e2e.yml [offset=314, limit=25]
+
+$ git ls-tree 63a6136 e2e/boot-diag-pre.sh; git show 63a6136:e2e/boot-diag-pre.sh > e2e/boot-diag-pre.sh && ls -l e2e/boot-diag-pre.sh && git diff --stat
+100755 blob 0cd794dbd4a1d6f6c7a228bd7f9c087deb381469	e2e/boot-diag-pre.sh
+-rw-r--r-- 1 runner runner 1211 Nov 29 04:52 e2e/boot-diag-pre.sh
+ .github/workflows/artemis-staging-e2e.yml | 18 +++---------------
+ 1 file changed, 3 insertions(+), 15 deletions(-)
+
+$ chmod 755 e2e/boot-diag-pre.sh
+set -x
+test -f e2e/boot-diag-pre.sh && echo OK-file
+grep -n 'swangle_indirect' .github/workflows/artemis-staging-e2e.yml
+grep -n 'angle_indirect' .github/workflows/artemis-staging-e2e.yml || true
+grep -n 'pre-emulator-launch-script: bash e2e/boot-diag-pre.sh' .github/workflows/artemis-staging-e2e.yml
+grep -n 'hw.camera.back=virtualscene' e2e/boot-diag-pre.sh
+grep -n 'hw.gpu.mode=swangle_indirect' e2e/boot-diag-pre.sh
+bash -n e2e/boot-diag-pre.sh && echo OK-syntax
++ test -f e2e/boot-diag-pre.sh
++ echo OK-file
++ grep -n swangle_indirect .github/workflows/artemis-staging-e2e.yml
+OK-file
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
++ grep -n angle_indirect .github/workflows/artemis-staging-e2e.yml
++ grep -n 'pre-emulator-launch-script: bash e2e/boot-diag-pre.sh' .github/workflows/artemis-staging-e2e.yml
+325:          # Papa 04:40 : lot → G1 swangle_indirect (pas seulement lane a) ; virtualscene via CLI + config.ini.
+329:            -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }}
+334:          pre-emulator-launch-script: bash e2e/boot-diag-pre.sh
++ grep -n hw.camera.back=virtualscene e2e/boot-diag-pre.sh
+28:echo 'hw.camera.back=virtualscene' >> "$CFG"
++ grep -n hw.gpu.mode=swangle_indirect e2e/boot-diag-pre.sh
+31:echo 'hw.gpu.mode=swangle_indirect' >> "$CFG"
++ bash -n e2e/boot-diag-pre.sh
++ echo OK-syntax
+OK-syntax
+
+$ python3 -c "
+import yaml,sys
+d=yaml.safe_load(open('.github/workflows/artemis-staging-e2e.yml'))
+print('YAML OK keys:', list(d)[:5])
+steps=d['jobs'][list(d['jobs'])[0]]['steps']
+for s in steps:
+    w=s.get('with') or {}
+    if 'pre-emulator-launch-script' in w:
+        print('pre-emu =', repr(w['pre-emulator-launch-script']))
+        print('gpu line =', [l for l in w['emulator-options'].splitlines() if 'gpu' in l])
+        print('camera =', [l for l in w['emulator-options'].splitlines() if 'camera-back' in l])
+" 2>&1
+YAML OK keys: ['name', True, 'permissions', 'concurrency', 'jobs']
+
+$ python3 -c "
+import yaml
+d=yaml.safe_load(open('.github/workflows/artemis-staging-e2e.yml'))
+for jn,j in d['jobs'].items():
+    for s in j.get('steps',[]):
+        w=s.get('with') or {}
+        if 'pre-emulator-launch-script' in w:
+            print('job=',jn,'step=',s.get('name'))
+            print('pre-emu =', repr(w['pre-emulator-launch-script']))
+            print('gpu =', [l.strip() for l in w['emulator-options'].splitlines() if 'gpu' in l])
+            print('cam =', [l.strip() for l in w['emulator-options'].splitlines() if 'camera-back' in l])
+"
+job= e2e step= E2E ${{ inputs.scenario }} (opencode + API fallback)
+pre-emu = 'bash e2e/boot-diag-pre.sh'
+gpu = ["-no-window -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }} -no-snapshot"]
+cam = ["-no-window -gpu ${{ (inputs.lane == 'a' || inputs.scenario == 'lot') && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back ${{ inputs.scenario == 'lot' && 'virtualscene' || 'none' }} -no-snapshot"]
+
