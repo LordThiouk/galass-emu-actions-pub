@@ -1,0 +1,445 @@
+
+> build · deepseek-v4.1-flash-free
+
+I'll read the prompt file and execute it.
+→ Read /home/runner/work/_temp/oc/prompt.md
+
+$ pwd && ls -la && git status && git branch --show-current && git log --oneline -5
+/home/runner/work/lifeos-ci/lifeos-ci/target
+total 36
+drwxr-xr-x 8 runner runner 4096 Nov 29 08:22 .
+drwxr-xr-x 5 runner runner 4096 Nov 29 08:22 ..
+drwxr-xr-x 7 runner runner 4096 Nov 29 08:22 .git
+drwxr-xr-x 3 runner runner 4096 Nov 29 08:22 .github
+-rw-r--r-- 1 runner runner  499 Nov 29 08:22 .gitignore
+drwxr-xr-x 3 runner runner 4096 Nov 29 08:22 MEMORY
+drwxr-xr-x 4 runner runner 4096 Nov 29 08:22 e2e
+drwxr-xr-x 2 runner runner 4096 Nov 29 08:22 goldens
+drwxr-xr-x 3 runner runner 4096 Nov 29 08:22 vendor
+On branch cursor/e2e-lot-l5-admin-wire-e410
+Your branch is up to date with 'origin/cursor/e2e-lot-l5-admin-wire-e410'.
+
+nothing to commit, working tree clean
+cursor/e2e-lot-l5-admin-wire-e410
+bc563a0 fix(e2e): lot_flow camera proof — AVD_CFG sans double /avd, dumpsys info
+0d3c0cb docs(isa): Decisions — Papa 04:40 virtualscene (swangle_indirect + boot-diag-pre.sh)
+2d0c2f3 fix(artemis): lot GPU swangle_indirect + pre-emu boot-diag-pre.sh (virtualscene)
+581574c docs: prompt Task revue sécu mask L5 admin
+5911f08 fix(artemis): mask L5 admin URL/token before use; quiet curl journal
+
+$ ls -la e2e/ e2e/tests/ 2>/dev/null && echo "---" && wc -l e2e/lot_flow.sh e2e/report.py 2>/dev/null
+e2e/:
+total 332
+drwxr-xr-x 4 runner runner  4096 Nov 29 08:22 .
+drwxr-xr-x 8 runner runner  4096 Nov 29 08:22 ..
+-rw-r--r-- 1 runner runner  1126 Nov 29 08:22 LOT_L6_GAPS.md
+drwxr-xr-x 3 runner runner  4096 Nov 29 08:22 _ephemeral
+-rwxr-xr-x 1 runner runner 18262 Nov 29 08:22 api_flow.py
+-rw-r--r-- 1 runner runner  2954 Nov 29 08:22 b3_order.py
+-rw-r--r-- 1 runner runner  1441 Nov 29 08:22 base_guard.py
+-rwxr-xr-x 1 runner runner  1211 Nov 29 08:22 boot-diag-pre.sh
+-rwxr-xr-x 1 runner runner 22918 Nov 29 08:22 ci-opencode-run.sh
+-rw-r--r-- 1 runner runner  3483 Nov 29 08:22 compose_order.py
+-rw-r--r-- 1 runner runner  3260 Nov 29 08:22 crash_summary.py
+-rw-r--r-- 1 runner runner 13373 Nov 29 08:22 device_prep.sh
+-rw-r--r-- 1 runner runner  3848 Nov 29 08:22 diag_assign.py
+-rw-r--r-- 1 runner runner  2758 Nov 29 08:22 dump_diag.py
+-rw-r--r-- 1 runner runner  2941 Nov 29 08:22 emu_sampler.py
+-rw-r--r-- 1 runner runner  1586 Nov 29 08:22 logcheck.sh
+-rwxr-xr-x 1 runner runner 17128 Nov 29 08:22 lot_flow.sh
+-rw-r--r-- 1 runner runner  2159 Nov 29 08:22 notif.py
+-rw-r--r-- 1 runner runner  1745 Nov 29 08:22 probe_close_rides.py
+-rwxr-xr-x 1 runner runner  4359 Nov 29 08:22 probe_stop_confirm.sh
+-rw-r--r-- 1 runner runner 22044 Nov 29 08:22 report.py
+-rw-r--r-- 1 runner runner  1322 Nov 29 08:22 review-l5-admin-mask.md
+-rwxr-xr-x 1 runner runner 75430 Nov 29 08:22 run.sh
+-rw-r--r-- 1 runner runner  7153 Nov 29 08:22 sanitize.py
+-rw-r--r-- 1 runner runner  1381 Nov 29 08:22 set_model.py
+-rw-r--r-- 1 runner runner  1075 Nov 29 08:22 smoke_log.sh
+-rwxr-xr-x 1 runner runner   902 Nov 29 08:22 stop_hook.sh
+-rw-r--r-- 1 runner runner  4600 Nov 29 08:22 tap_node.py
+drwxr-xr-x 2 runner runner  4096 Nov 29 08:22 tests
+-rw-r--r-- 1 runner runner 48263 Nov 29 08:22 ui.sh
+
+e2e/tests/:
+total 304
+drwxr-xr-x 2 runner runner  4096 Nov 29 08:22 .
+drwxr-xr-x 4 runner runner  4096 Nov 29 08:22 ..
+-rw-r--r-- 1 runner runner  1709 Nov 29 08:22 test_base_guard.py
+-rw-r--r-- 1 runner runner 33047 Nov 29 08:22 test_ci_direct_harness.py
+-rw-r--r-- 1 runner runner  6112 Nov 29 08:22 test_ci_opencode_run.py
+-rw-r--r-- 1 runner runner 10802 Nov 29 08:22 test_crash_recovery.py
+-rw-r--r-- 1 runner runner  5717 Nov 29 08:22 test_device_stability.py
+-rw-r--r-- 1 runner runner 10772 Nov 29 08:22 test_diag_driver_assign.py
+-rw-r--r-- 1 runner runner  4787 Nov 29 08:22 test_driver_open_ride_via_card.py
+-rw-r--r-- 1 runner runner  3602 Nov 29 08:22 test_fg_and_start_state.py
+-rwxr-xr-x 1 runner runner  3199 Nov 29 08:22 test_l5_admin_mask.sh
+-rw-r--r-- 1 runner runner 47144 Nov 29 08:22 test_markers.py
+-rw-r--r-- 1 runner runner  5546 Nov 29 08:22 test_offer_window.py
+-rw-r--r-- 1 runner runner  3023 Nov 29 08:22 test_opencode_cli.py
+-rw-r--r-- 1 runner runner  2521 Nov 29 08:22 test_p0_lot.py
+-rw-r--r-- 1 runner runner  9975 Nov 29 08:22 test_place_pick.py
+-rw-r--r-- 1 runner runner  2031 Nov 29 08:22 test_prefs_order.py
+-rw-r--r-- 1 runner runner  1557 Nov 29 08:22 test_pusher_diag.py
+-rw-r--r-- 1 runner runner 28555 Nov 29 08:22 test_report.py
+-rw-r--r-- 1 runner runner 13420 Nov 29 08:22 test_smoke_log.py
+-rw-r--r-- 1 runner runner  6170 Nov 29 08:22 test_snap_sidecar.py
+-rw-r--r-- 1 runner runner  5318 Nov 29 08:22 test_stop_confirm_ui.py
+-rw-r--r-- 1 runner runner 19294 Nov 29 08:22 test_stop_diag_markers.py
+-rw-r--r-- 1 runner runner  6076 Nov 29 08:22 test_stop_logcat.py
+-rw-r--r-- 1 runner runner  3684 Nov 29 08:22 test_stop_prime_order.py
+-rw-r--r-- 1 runner runner  2463 Nov 29 08:22 test_stop_prime_real_coords.py
+-rw-r--r-- 1 runner runner 11922 Nov 29 08:22 test_ui_labels.py
+-rw-r--r-- 1 runner runner  7255 Nov 29 08:22 test_watchdog.py
+---
+  394 e2e/lot_flow.sh
+  498 e2e/report.py
+  892 total
+
+→ Read e2e/lot_flow.sh
+
+$ cat e2e/tests/test_p0_lot.py; echo "=== logcheck ==="; cat e2e/logcheck.sh; echo "=== smoke_log ==="; cat e2e/smoke_log.sh
+#!/usr/bin/env python3
+"""P0_LOT is separate from P0_DEFAULT (Papa 10:20 — thresholds untouched)."""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import report  # noqa: E402
+
+
+def test_p0_default_literal_unchanged():
+    """Regression lock: the multistop P0 list must stay byte-stable as a set."""
+    expected = """api-preflight apk-base-url emulator-boot apk-install
+rider-home-loaded rider-destination-selected rider-stop-picker rider-multistop-summary
+rider-driver-assigned rider-running-start rider-stop1-active rider-stop1-done
+rider-stop2-done rider-destination-arrived rider-cash-methods rider-cash-waiting
+rider-final-itinerary rider-rating rider-home-after
+driver-offer-with-stops driver-accepted-details driver-pickup-arrived driver-running-stop1
+driver-stop1-done driver-stop2-done driver-cash-request driver-cash-confirmed driver-summary
+backend-flow no-prod-calls""".split()
+    assert report.P0_DEFAULT == expected, set(report.P0_DEFAULT) ^ set(expected)
+
+
+def test_p0_lot_defined_and_disjoint():
+    assert hasattr(report, "P0_LOT"), "P0_LOT missing"
+    assert len(report.P0_LOT) >= 10
+    overlap = set(report.P0_LOT) & set(report.P0_DEFAULT) - {
+        "api-preflight", "apk-base-url", "emulator-boot", "apk-install", "no-prod-calls"
+    }
+    assert not overlap, f"lot-only points leaked into P0_DEFAULT overlap: {overlap}"
+    for p in report.P0_LOT:
+        if p.startswith("lot-"):
+            assert p not in report.P0_DEFAULT
+
+
+def test_p0_lot_matches_lot_flow():
+    text = open(os.path.join(ROOT, "lot_flow.sh"), encoding="utf-8").read()
+    m = re.search(r'P0_POINTS="([^"]+)"', text, re.S)
+    assert m, "P0_POINTS missing in lot_flow.sh"
+    declared = set(m.group(1).replace("\\\n", " ").split())
+    assert set(report.P0_LOT) == declared, set(report.P0_LOT) ^ declared
+
+
+def test_run_sh_p0_untouched():
+    run = open(os.path.join(ROOT, "run.sh"), encoding="utf-8").read()
+    m = re.search(r'P0_POINTS="([^"]+)"', run, re.S)
+    assert m
+    declared = set(m.group(1).replace("\\\n", " ").split())
+    assert set(report.P0_DEFAULT) == declared
+
+
+if __name__ == "__main__":
+    failed = 0
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print(f"PASS {name}")
+            except Exception as exc:
+                failed += 1
+                print(f"FAIL {name}: {exc}")
+    sys.exit(1 if failed else 0)
+=== logcheck ===
+#!/usr/bin/env bash
+# Deterministic logcat evidence scan (B9).
+#
+# "Absence of galassapp.com in the log" is only evidence when the log itself is
+# evidence. An empty log, a rotated buffer, or a grep error used to yield 0 hits
+# and a vacuous PASS. Callers get a machine-readable line and a distinct status:
+#
+#   0  log is real and clean            (prod_hits=0)
+#   1  no evidence (missing/too small)  (error=missing-file|no-evidence)
+#   2  scan error (grep rc=2)
+#   3  forbidden prod host found        (prod_hits=N)
+#
+# usage: log_scan <logfile> <staging_host> [byte_floor]
+set -uo pipefail
+
+log_scan() {
+  local file="$1" host="${2:-}" floor="${3:-200}"
+  local bytes prod_rc host_rc prod_hits host_hits
+  if [ ! -f "$file" ]; then
+    printf 'error=missing-file\n'
+    return 1
+  fi
+  bytes=$(wc -c < "$file" 2>/dev/null || echo 0)
+  [ -z "$bytes" ] && bytes=0
+  printf 'bytes=%s\n' "$bytes"
+  if [ "$bytes" -lt "$floor" ]; then
+    printf 'error=no-evidence\n'
+    return 1
+  fi
+
+  prod_hits=$(grep -a -F -c "galassapp.com" "$file" 2>/dev/null)
+  prod_rc=$?
+  if [ "$prod_rc" -gt 1 ]; then
+    printf 'error=grep-rc=%s\n' "$prod_rc"
+    return 2
+  fi
+  printf 'prod_hits=%s\n' "${prod_hits:-0}"
+
+  if [ -n "$host" ]; then
+    host_hits=$(grep -a -F -c "$host" "$file" 2>/dev/null)
+    host_rc=$?
+    if [ "$host_rc" -gt 1 ]; then
+      printf 'error=grep-host-rc=%s\n' "$host_rc"
+      return 2
+    fi
+    printf 'host_hits=%s\n' "${host_hits:-0}"
+  fi
+
+  [ "${prod_hits:-0}" -gt 0 ] && return 3
+  return 0
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  log_scan "$@"
+  exit $?
+fi
+=== smoke_log ===
+# Shared sanitized smoke log (sourced by run.sh and ui.sh).
+# Raw lines stay in $OUT/run.log (encrypted evidence); every copy that reaches
+# stderr or e2e/smoke.log is masked first by e2e/sanitize.py.
+SMOKE_LOG="${SMOKE_LOG:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke.log}"
+SMOKE_SANITIZER="${SMOKE_SANITIZER:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sanitize.py}"
+export SMOKE_LOG SMOKE_SANITIZER
+
+smoke_emit() {
+  printf '%s\n' "$*" \
+    | "${PY:-python3}" "$SMOKE_SANITIZER" --append "$SMOKE_LOG" --stderr >/dev/null
+}
+
+# smoke_emit_file FILE : publie le stderr d'une étape (cp. api-flow.err) via le
+# sanitizer, ignore les lignes vides, puis tronque le fichier. Couvre les sorties
+# anticipées (watchdog, deadline) puisque run.sh l'appelle aussi dans flush_results.
+smoke_emit_file() {
+  local file="${1:-}"
+  [ -n "$file" ] || return 0
+  if [ -s "$file" ]; then
+    grep -v '^[[:space:]]*$' "$file" \
+      | "${PY:-python3}" "$SMOKE_SANITIZER" --append "$SMOKE_LOG" --stderr >/dev/null || true
+  fi
+  : > "$file"
+}
+export -f smoke_emit smoke_emit_file
+
+$ grep -n "RANK\|def aggregate\|def _upsert\|P0_LOT\|def main\|INCONCLUSIVE\|worst" e2e/report.py
+10:  * worst-wins per point: FAIL > SKIP > WARN > PASS
+28:# INCONCLUSIVE = l'émulateur a planté pendant le point (jamais un FAIL de l'app). Pour un
+30:RANK = {"PASS": 1, "WARN": 2, "INCONCLUSIVE": 3, "SKIP": 4, "FAIL": 5}
+64:P0_LOT = """api-preflight apk-base-url emulator-boot apk-install
+81:    # Lot camera / KYC captures (P0_LOT only — never gate multistop).
+100:        if result not in RANK:
+106:def aggregate(rows):
+107:    """Collapse rows to one per point, worst-wins, first-seen order."""
+116:        if RANK[row["result"]] > RANK[cur["result"]]:
+322:def _upsert(points, point, result, detail):
+325:            if RANK[result] >= RANK[row["result"]]:
+352:    # Points marqués INCONCLUSIVE emulator_crash par le harnais : le plantage de l'émulateur
+355:               if r["result"] == "INCONCLUSIVE" and "emulator_crash" in r["detail"]}
+410:    inconclusive = [p for p in points if p["result"] == "INCONCLUSIVE"]
+478:def main(argv=None):
+
+→ Read e2e/report.py [offset=1, limit=130]
+
+$ grep -rn "lot_flow\|lot-camera\|camera-back\|apk-base-url\|logcat_has_fatal\|revoke_camera\|qemu-system" e2e/tests/ | head -80
+e2e/tests/test_p0_lot.py:14:    expected = """api-preflight apk-base-url emulator-boot apk-install
+e2e/tests/test_p0_lot.py:29:        "api-preflight", "apk-base-url", "emulator-boot", "apk-install", "no-prod-calls"
+e2e/tests/test_p0_lot.py:37:def test_p0_lot_matches_lot_flow():
+e2e/tests/test_p0_lot.py:38:    text = open(os.path.join(ROOT, "lot_flow.sh"), encoding="utf-8").read()
+e2e/tests/test_p0_lot.py:40:    assert m, "P0_POINTS missing in lot_flow.sh"
+e2e/tests/test_crash_recovery.py:157:                host_top5=["35.0 qemu-system-x86"], guest_top5=["123 u0_a1 12.0 sn.galass"], anr_gms=[])
+e2e/tests/test_l5_admin_mask.sh:30:# Same order as lot_flow.sh L5: mask BEFORE use.
+e2e/tests/test_l5_admin_mask.sh:39:# Quiet curl (stderr discarded) — mirror lot_flow; expect connection failure → 000.
+e2e/tests/test_l5_admin_mask.sh:70:# lot_flow.sh must not append URL to L5 HTTP logs (regression).
+e2e/tests/test_l5_admin_mask.sh:71:if grep -nE 'log "L5 (pending|approve) HTTP \$[^"]*→' "$ROOT/e2e/lot_flow.sh"; then
+e2e/tests/test_l5_admin_mask.sh:72:  echo "FAIL: lot_flow.sh still logs URL after L5 HTTP code" >&2
+e2e/tests/test_l5_admin_mask.sh:75:# No active set -x (line-start) or curl -v flag in lot_flow.sh.
+e2e/tests/test_l5_admin_mask.sh:76:if grep -nE '^[[:space:]]*set -x' "$ROOT/e2e/lot_flow.sh"; then
+e2e/tests/test_l5_admin_mask.sh:77:  echo "FAIL: active set -x in lot_flow.sh" >&2
+e2e/tests/test_l5_admin_mask.sh:80:if grep -nE '^[[:space:]]*[^#[:space:]].*curl .*-v' "$ROOT/e2e/lot_flow.sh"; then
+e2e/tests/test_l5_admin_mask.sh:81:  echo "FAIL: curl -v in lot_flow.sh" >&2
+e2e/tests/test_l5_admin_mask.sh:91:echo "PASS: journal grep(host/token)=0 ; ::add-mask:: before use ; lot_flow quiet"
+
+$ grep -rn "galassapp\|STAGING_HOST\|PROD_HOST\|prod" e2e/base_guard.py e2e/run.sh | head -40; echo "=== workflows ==="; ls -la .github/workflows/; grep -rln "lot_flow" .github/
+e2e/base_guard.py:5:192.162.69.113:8080 (no TLS on staging). galassapp.com (prod) is always refused.
+e2e/base_guard.py:18:    if "galassapp.com" in base.lower():
+e2e/base_guard.py:19:        return "BASE must not be prod (galassapp.com)"
+e2e/run.sh:6:# screen marker; WARN/SKIP on a P0 point makes the run FAIL. Nothing here touches prod.
+e2e/run.sh:9:: "${BASE:?BASE is required (staging API, no prod)}"
+e2e/run.sh:12:# Comptes de test staging uniquement — ids > 900000 (jamais rider-user-106 / rider-driver-23 prod).
+e2e/run.sh:85:backend-flow no-prod-calls"
+e2e/run.sh:516:# APK actually targets staging, not prod (Rider + Driver — H10)
+e2e/run.sh:524:ok = os.environ["STAGING_HOST"].encode() in blob
+e2e/run.sh:525:prod = blob.count(b"https://galassapp.com/api/")
+e2e/run.sh:526:print(f"kernel_blob staging_base={ok} prod_api_literals={prod}")
+e2e/run.sh:527:sys.exit(0 if ok and prod == 0 else 1)
+e2e/run.sh:713:# Les trois états rider-* ne sont plus joués par le LLM : la composition UI les produit
+e2e/run.sh:715:mark artemis-rider-destination SKIP "état produit par compose_ride_ui (taps UI) — plus d'appel Artemis"
+e2e/run.sh:716:mark artemis-rider-stop1 SKIP "état produit par compose_ride_ui (taps UI) — plus d'appel Artemis"
+e2e/run.sh:717:mark artemis-rider-stop2 SKIP "état produit par compose_ride_ui (taps UI) — plus d'appel Artemis"
+e2e/run.sh:719:# Composition INCONDITIONNELLE : aucun repli ne peut produire les états d'écran rider,
+e2e/run.sh:819:  mark bug-b2-offer-stops WARN "B2 reproduit: offre sans arrêt visible (34)"
+e2e/run.sh:929:    mark bug-b7-push WARN "B7 reproduit: aucune notification driver (delta_pkg=$NOTIF_DELTA)"
+e2e/run.sh:1050:  # Dialogue « Terminez votre course » : constat produit tracé (WARN), puis fermé par Back pour lire l'écran dessous.
+e2e/run.sh:1158:  mark bug-b5-estimated-time WARN "B5 reproduit: « Temps estimé » affiché après la fin (41)"
+e2e/run.sh:1193:    mark bug-b3-final-timeline WARN "B3 reproduit: timeline finale à $rows noeuds (29)"
+e2e/run.sh:1217:  mark bug-b1-dialog-over-home WARN "B1 reproduit: « Terminez votre course » au-dessus de l'accueil (31)"
+e2e/run.sh:1270:grep -a -iE "galassapp\.com|${STAGING_HOST:-__none__}" "$OUT/logcat/full.log" > "$OUT/logcat/filtered.log" 2>/dev/null || true
+e2e/run.sh:1273:# returns 0 clean / 1 no evidence / 2 scan error / 3 forbidden prod host.
+e2e/run.sh:1274:LOG_OUT=$(bash -c '. "$1"; log_scan "$2" "${3:-}" 200' _ e2e/logcheck.sh "$OUT/logcat/full.log" "${STAGING_HOST:-}")
+e2e/run.sh:1277:PROD_HITS=$(printf '%s\n' "$LOG_OUT" | sed -n 's/^prod_hits=//p')
+e2e/run.sh:1280:  0) mark no-prod-calls PASS "0 galassapp.com occurrence (logcat ${LOG_BYTES:-?} octets)" ;;
+e2e/run.sh:1281:  3) mark no-prod-calls FAIL "${PROD_HITS:-?} galassapp.com occurrences in logcat" ;;
+e2e/run.sh:1282:  1) mark no-prod-calls FAIL "no evidence: logcat absent, vide ou tronqué ($(printf '%s' "$LOG_OUT" | tr '\n' ' '))" ;;
+e2e/run.sh:1283:  *) mark no-prod-calls FAIL "scan logcat en erreur: $(printf '%s' "$LOG_OUT" | tr '\n' ' ')" ;;
+=== workflows ===
+total 44
+drwxr-xr-x 2 runner runner  4096 Nov 29 08:22 .
+drwxr-xr-x 3 runner runner  4096 Nov 29 08:22 ..
+-rw-r--r-- 1 runner runner 19738 Nov 29 08:22 artemis-staging-e2e.yml
+-rw-r--r-- 1 runner runner  5753 Nov 29 08:22 golden-diff.yml
+-rw-r--r-- 1 runner runner  7350 Nov 29 08:22 stop-confirm-probe.yml
+
+$ sed -n '510,535p' e2e/run.sh; echo "=== workflow lot_flow ==="; grep -n "lot_flow\|STAGING_HOST\|APK_RIDER\|APK_DRIVER\|BASE\|GALASS_E2E\|AVD_NAME\|ANDROID_AVD_HOME" .github/workflows/artemis-staging-e2e.yml
+then
+  mark api-preflight FAIL "staging unreachable or dev-token rejected"
+else
+  mark api-preflight PASS "staging /api/general-setting answered 200"
+fi
+
+# APK actually targets staging, not prod (Rider + Driver — H10)
+for a in rider driver; do
+  case "$a" in rider) apk="$APK_RIDER";; driver) apk="$APK_DRIVER";; esac
+  if "$PY" - "$apk" <<'PY'
+import os, sys, zipfile
+apk = sys.argv[1]
+with zipfile.ZipFile(apk) as z:
+    blob = z.read("assets/flutter_assets/kernel_blob.bin")
+ok = os.environ["STAGING_HOST"].encode() in blob
+prod = blob.count(b"https://galassapp.com/api/")
+print(f"kernel_blob staging_base={ok} prod_api_literals={prod}")
+sys.exit(0 if ok and prod == 0 else 1)
+PY
+  then
+    mark "apk-base-url-$a" PASS "APK $a built with API_BASE_URL=staging"
+  else
+    mark "apk-base-url-$a" FAIL "APK $a does not embed the staging base URL"
+  fi
+done
+# compat: le point P0 historique couvre les deux APK
+=== workflow lot_flow ===
+65:      BASE: ${{ secrets.GALASS_STAGING_URL }}
+75:      APK_RIDER: apk/rider/app-debug.apk
+76:      APK_DRIVER: apk/driver/app-debug.apk
+77:      RIDER_TOKEN: ${{ secrets.GALASS_E2E_RIDER_TOKEN }}
+78:      DRIVER_TOKEN: ${{ secrets.GALASS_E2E_DRIVER_TOKEN }}
+79:      DEV_TOKEN: ${{ secrets.GALASS_E2E_DEV_TOKEN }}
+81:      GALASS_E2E_ADMIN_APPROVE_URL: ${{ secrets.GALASS_E2E_ADMIN_APPROVE_URL }}
+82:      GALASS_E2E_ADMIN_TOKEN: ${{ secrets.GALASS_E2E_ADMIN_TOKEN }}
+93:          python3 e2e/base_guard.py "$BASE"
+94:          case "$BASE" in *galassapp.com*) echo "BASE ne doit pas être la prod"; exit 1;; esac
+95:          h="${BASE#*://}"; h="${h%%[:/]*}"; echo "::add-mask::$h"
+96:          echo "STAGING_HOST=$h" >> "$GITHUB_ENV"
+97:          echo "GALASS_STAGING_URL=$BASE" >> "$GITHUB_ENV"
+247:            (cd src/$a && flutter pub get >/dev/null && flutter build apk --debug --dart-define=API_BASE_URL="$BASE" 2>&1 | tail -n 15; test -f build/app/outputs/flutter-apk/app-debug.apk && (unzip -p build/app/outputs/flutter-apk/app-debug.apk "META-INF/*.RSA" 2>/dev/null | openssl pkcs7 -inform DER -print_certs 2>/dev/null | openssl x509 -noout -fingerprint -sha1 || true))
+
+$ grep -rn "lot_flow" . --include=*.yml --include=*.yaml --include=*.sh --include=*.py --include=*.md | grep -v "e2e/lot_flow.sh:" | head -40
+./e2e/review-l5-admin-mask.md:6:`e2e/lot_flow.sh` (bloc L5), `e2e/tests/test_l5_admin_mask.sh`, câblage `GALASS_E2E_ADMIN_*` dans `.github/workflows/artemis-staging-e2e.yml` (noms de secrets seulement).
+./e2e/ci-opencode-run.sh:511:    # Papa 10:20 : SCENARIO=lot → lot_flow.sh (P0_LOT) si présent. Sinon run.sh.
+./e2e/ci-opencode-run.sh:513:    if [ "${SCENARIO:-multistop}" = "lot" ] && [ -f e2e/lot_flow.sh ]; then
+./e2e/ci-opencode-run.sh:514:      HARNESS="e2e/lot_flow.sh"
+./e2e/ci-opencode-run.sh:516:      log "SCENARIO=lot mais e2e/lot_flow.sh absent — repli run.sh"
+./e2e/LOT_L6_GAPS.md:7:| ISC-50 OTP | Pas de flux OTP / SMS dans `lot_flow.sh` ni marqueur P0_LOT |
+./e2e/tests/test_p0_lot.py:37:def test_p0_lot_matches_lot_flow():
+./e2e/tests/test_p0_lot.py:38:    text = open(os.path.join(ROOT, "lot_flow.sh"), encoding="utf-8").read()
+./e2e/tests/test_p0_lot.py:40:    assert m, "P0_POINTS missing in lot_flow.sh"
+./e2e/tests/test_l5_admin_mask.sh:30:# Same order as lot_flow.sh L5: mask BEFORE use.
+./e2e/tests/test_l5_admin_mask.sh:39:# Quiet curl (stderr discarded) — mirror lot_flow; expect connection failure → 000.
+./e2e/tests/test_l5_admin_mask.sh:70:# lot_flow.sh must not append URL to L5 HTTP logs (regression).
+./e2e/tests/test_l5_admin_mask.sh:71:if grep -nE 'log "L5 (pending|approve) HTTP \$[^"]*→' "$ROOT/e2e/lot_flow.sh"; then
+./e2e/tests/test_l5_admin_mask.sh:72:  echo "FAIL: lot_flow.sh still logs URL after L5 HTTP code" >&2
+./e2e/tests/test_l5_admin_mask.sh:75:# No active set -x (line-start) or curl -v flag in lot_flow.sh.
+./e2e/tests/test_l5_admin_mask.sh:76:if grep -nE '^[[:space:]]*set -x' "$ROOT/e2e/lot_flow.sh"; then
+./e2e/tests/test_l5_admin_mask.sh:77:  echo "FAIL: active set -x in lot_flow.sh" >&2
+./e2e/tests/test_l5_admin_mask.sh:80:if grep -nE '^[[:space:]]*[^#[:space:]].*curl .*-v' "$ROOT/e2e/lot_flow.sh"; then
+./e2e/tests/test_l5_admin_mask.sh:81:  echo "FAIL: curl -v in lot_flow.sh" >&2
+./e2e/tests/test_l5_admin_mask.sh:91:echo "PASS: journal grep(host/token)=0 ; ::add-mask:: before use ; lot_flow quiet"
+./e2e/report.py:63:# Utilisée uniquement par e2e/lot_flow.sh via report.py --p0.
+
+$ sed -n '495,545p' e2e/ci-opencode-run.sh
+OC_MODEL_OK=1
+  fi
+  export ARTEMIS_DISABLE="${ARTEMIS_DISABLE:-1}"
+  prep_device
+  PREP_ELAPSED_S=$(( SECONDS - SCRIPT_START ))
+  compute_effective_budget
+  eff="$EFFECTIVE_DEADLINE_MIN"
+  # Run 43956819722 : l'agent opencode n'est qu'un wrapper autour de
+  # `bash e2e/run.sh`, harnais déterministe et autosuffisant (budget interne
+  # `deadline_check` + RUN_DEADLINE_MIN). Lancer l'agent d'abord coûtait
+  # 90 min × 9 modèles face à un step de 100 min : le secours placé après
+  # n'était jamais atteint. On exécute donc le harnais direct en premier ; il
+  # rend toujours la main en produisant results.txt/report.json, éventuellement
+  # partiels. Aucune assertion n'est relâchée : derive_verdict lit toujours
+  # report.json/verdict.txt que report.py produit.
+  if [ "$eff" -gt 0 ]; then
+    # Papa 10:20 : SCENARIO=lot → lot_flow.sh (P0_LOT) si présent. Sinon run.sh.
+    HARNESS="e2e/run.sh"
+    if [ "${SCENARIO:-multistop}" = "lot" ] && [ -f e2e/lot_flow.sh ]; then
+      HARNESS="e2e/lot_flow.sh"
+    elif [ "${SCENARIO:-multistop}" = "lot" ]; then
+      log "SCENARIO=lot mais e2e/lot_flow.sh absent — repli run.sh"
+    fi
+    log "harnais déterministe direct (bash $HARNESS scenario=${SCENARIO:-multistop}) — budget ${eff}min"
+    set +e
+    bash "$HARNESS"
+    rc=$?
+    set -e
+    log "harnais direct: rc=$rc"
+    if [ "$rc" -eq 124 ]; then
+      log "harnais: deadline interne atteinte (rc=124) — verdict partiel dérivé"
+    fi
+  else
+    log "budget épuisé avant le harnais — pas de harnais, verdict dérivé des artefacts présents"
+    rc=124
+  fi
+  update_step_remaining
+  log "budget: budget effectif=${eff}min, temps déjà consommé=$(( PRE_SCRIPT_S + PREP_ELAPSED_S ))s (pré-script ${PRE_SCRIPT_S}s + prép ${PREP_ELAPSED_S}s), étape restante=${STEP_REMAINING_S}s"
+  # Jambe de réparation : uniquement si le harnais direct n'a rendu ni verdict
+  # ni résultats. Plafond global (P3) : elle ne peut pas brûler le step.
+  if ! harness_has_verdict; then
+    log "harnais sans verdict — jambe de réparation opencode"
+    set +e
+    # `|| true` est obligatoire et non décoratif : run_opencode() réactive
+    # `set -e` à chaque tour de boucle, ce qui écrase le `set +e` ci-dessus et
+    # fait sortir le script au retour non-zéro de la fonction (mesuré : rc=124,
+    # rien après la boucle). Une liste `||` place l'appel dans un contexte où
+    # errexit est ignoré — le rc d'opencode n'a jamais servi, le verdict vient
+    # des artefacts.
+    run_opencode || true
+    set -e
+
