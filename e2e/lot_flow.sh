@@ -3,6 +3,11 @@
 # Distinct from multistop e2e/run.sh. Uses P0_LOT only; never mutates P0_DEFAULT.
 set -uo pipefail
 
+# Resolve once: every helper/report call is addressed by absolute path so the
+# harness behaves identically whatever the caller's cwd.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
 : "${BASE:?BASE is required (staging API, no prod)}"
 : "${DEV_TOKEN:?DEV_TOKEN is required}"
 
@@ -14,7 +19,7 @@ DRIVER_PKG="sn.galass.galassdriver"
 APK_RIDER="${APK_RIDER:-apk/rider/app-debug.apk}"
 APK_DRIVER="${APK_DRIVER:-apk/driver/app-debug.apk}"
 PY="${PY:-python3}"
-. "$(dirname "$0")/smoke_log.sh"
+. "$SCRIPT_DIR/smoke_log.sh"
 
 mkdir -p "$OUT"
 rm -rf "$OUT"/screens "$OUT"/ui "$OUT"/state.json "$OUT"/results-raw.txt \
@@ -27,8 +32,8 @@ mkdir -p "$OUT/screens" "$OUT/ui" "$OUT/logcat" "$OUT/artemis"
 : > "$OUT/captures.txt"
 
 declare -a RESULTS=()
-. "$(dirname "$0")/ui.sh"
-. "$(dirname "$0")/device_prep.sh"
+. "$SCRIPT_DIR/ui.sh"
+. "$SCRIPT_DIR/device_prep.sh"
 
 log() {
   local line
@@ -140,33 +145,60 @@ revoke_camera() {
   adb shell pm revoke "$1" android.permission.CAMERA >/dev/null 2>&1 || true
 }
 
+# Byte offset of the current logcat stream. Each step records it before acting so
+# a FATAL from an earlier step can never be attributed to the next one.
+logcat_offset() {
+  local f="${1:-$LOG_FILE}" n
+  n=$(wc -c < "$f" 2>/dev/null | tr -d '[:space:]')
+  printf '%s\n' "${n:-0}"
+}
+
 logcat_has_fatal() {
-  local pkg="$1"
-  grep -a -E "FATAL EXCEPTION|AndroidRuntime" "$LOG_FILE" 2>/dev/null \
+  local pkg="$1" offset="${2:-0}"
+  tail -c +"$((offset + 1))" "$LOG_FILE" 2>/dev/null \
+    | grep -a -E "FATAL EXCEPTION|AndroidRuntime" 2>/dev/null \
     | grep -a -F "$pkg" >/dev/null 2>&1
 }
 
 # ------------------------------------------------------------------ preflight
 mark api-preflight PASS "lot scenario bootstrap"
 
+# Staging host: STAGING_HOST wins (set by the workflow), else derive from BASE.
+STAGING_HOST_RESOLVED="${STAGING_HOST:-}"
+if [ -z "$STAGING_HOST_RESOLVED" ]; then
+  STAGING_HOST_RESOLVED="${BASE#*://}"
+  STAGING_HOST_RESOLVED="${STAGING_HOST_RESOLVED%%/*}"
+fi
+PROD_HOST="galassapp.com"
+STRINGS_DIR="$OUT/apk-strings"
+mkdir -p "$STRINGS_DIR"
+
+# Never pipe strings into `grep -q` under `set -o pipefail`: grep's early exit
+# sends SIGPIPE to strings and the whole pipeline looks like a failure. Dump to a
+# file first, then grep the file.
 for a in rider driver; do
   apk_var="APK_$(echo "$a" | tr '[:lower:]' '[:upper:]')"
   apk="${!apk_var}"
-  if [ -f "$apk" ] && strings "$apk" 2>/dev/null | grep -qF "${BASE#*://}"; then
-    mark "apk-base-url-$a" PASS "APK $a embeds staging"
+  if [ ! -f "$apk" ]; then
+    mark "apk-base-url-$a" FAIL "APK $a missing ($apk)"
+    continue
+  fi
+  sf="$STRINGS_DIR/$a.txt"
+  strings "$apk" > "$sf" 2>/dev/null || true
+  if [ -z "$STAGING_HOST_RESOLVED" ]; then
+    mark "apk-base-url-$a" FAIL "staging host unresolved (STAGING_HOST/BASE)"
+  elif ! grep -qF "$STAGING_HOST_RESOLVED" "$sf"; then
+    mark "apk-base-url-$a" FAIL "APK $a does not embed staging host ($STAGING_HOST_RESOLVED)"
+  elif grep -qF "$PROD_HOST" "$sf"; then
+    mark "apk-base-url-$a" FAIL "APK $a embeds prod host ($PROD_HOST)"
   else
-    # soft: strings may miss; do not invent FAIL if APK exists
-    if [ -f "$apk" ]; then
-      mark "apk-base-url-$a" PASS "APK $a present (BASE check best-effort)"
-    else
-      mark "apk-base-url-$a" FAIL "APK $a missing"
-    fi
+    mark "apk-base-url-$a" PASS "APK $a embeds staging, no prod host"
   fi
 done
 if [ "$(printf '%s\n' "${RESULTS[@]}" | grep -c '^apk-base-url-.*|FAIL|')" = "0" ]; then
-  mark apk-base-url PASS "Rider + Driver APK present"
+  mark apk-base-url PASS "Rider + Driver APKs target staging"
 else
-  mark apk-base-url FAIL "at least one APK missing"
+  mark apk-base-url FAIL "at least one APK missing staging base or embedding prod"
 fi
 
 # ------------------------------------------------------------------- device
@@ -178,33 +210,55 @@ done
 if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
   mark emulator-boot FAIL "sys.boot_completed never reached 1"
   flush_results
-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
+  "$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"
   exit 1
 fi
 mark emulator-boot PASS "$(adb shell getprop ro.build.version.release | tr -d '\r') / API $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 
-# virtualscene : qemu.camera.back reste souvent unset (mécanisme distinct de "emulated").
-# Preuve réelle = AVD config.ini hw.camera.back=virtualscene ET/OU dumpsys media.camera.
-AVD_CFG="${ANDROID_AVD_HOME:-$HOME/.android}/avd/${AVD_NAME:-test}.avd/config.ini"
+# Camera backend (Papa 08:18 essai 7) :
+# - Autorité = config.ini hw.camera.back. La cmdline n'est qu'INFORMATIVE.
+# - Seul hw.camera.back=none (ou CLI none réellement vu) STOPpe le run.
+# - virtualscene prouvé mais CLI absente/autre → on continue L1–L6 (pas de fail-fast).
+# - dumpsys = informatif seulement (Boot-diag #3 : indicateur inutile pour bloquer).
+if [ -n "${ANDROID_AVD_HOME:-}" ]; then
+  AVD_CFG="${ANDROID_AVD_HOME}/${AVD_NAME:-test}.avd/config.ini"
+else
+  AVD_CFG="$HOME/.android/avd/${AVD_NAME:-test}.avd/config.ini"
+fi
+log "camera: AVD_CFG='$AVD_CFG'"
 HW_CAM=""
 if [ -f "$AVD_CFG" ]; then
   HW_CAM=$(grep -E '^hw\.camera\.back=' "$AVD_CFG" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)
+else
+  log "camera: config.ini absent — ls AVD dir:"
+  AVD_DIR=$(dirname "$AVD_CFG")
+  ls -la "$(dirname "$AVD_DIR")" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
+  ls -la "$AVD_DIR" 2>&1 | while IFS= read -r line; do log "  $line"; done || true
 fi
+# CLI informatif : le backend caméra est porté par le process qemu-system (pas `emulator`).
+QEMU_ARGS=$(ps -ww -eo args= 2>/dev/null | grep -E '[q]emu-system' || true)
+CLI_CAM="missing"
+if printf '%s' "$QEMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+virtualscene'; then
+  CLI_CAM="virtualscene"
+elif printf '%s' "$QEMU_ARGS" | grep -qE -- '-camera-back[[:space:]]+none'; then
+  CLI_CAM="none"
+elif printf '%s' "$QEMU_ARGS" | grep -q -- '-camera-back'; then
+  CLI_CAM=$(printf '%s' "$QEMU_ARGS" | sed -n 's/.*-camera-back[[:space:]]\+\([^[:space:]]*\).*/\1/p' | head -1)
+  CLI_CAM="${CLI_CAM:-other}"
+fi
+log "camera: qemu_args_snippet='$(printf '%s' "$QEMU_ARGS" | tr '\n' ' ' | cut -c1-220)'"
 CAM_PROP=$(adb shell getprop qemu.camera.back 2>/dev/null | tr -d '\r' || true)
 DUMP_VS=$(adb shell dumpsys media.camera 2>/dev/null | grep -ci virtualscene || true)
-log "camera: hw.camera.back='${HW_CAM:-missing}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0}"
-if [ "${HW_CAM:-}" = "virtualscene" ] || [ "${DUMP_VS:-0}" -ge 1 ]; then
-  mark lot-camera-backend PASS "virtualscene active (hw='${HW_CAM:-?}' dumpsys=${DUMP_VS:-0})"
-elif [ "${CAM_PROP:-}" = "none" ]; then
+log "camera: hw.camera.back='${HW_CAM:-missing}' cli_camera_back='${CLI_CAM}' qemu.camera.back='${CAM_PROP:-unset}' dumpsys_virtualscene_hits=${DUMP_VS:-0} (cli/dumpsys informatif)"
+if [ "${CLI_CAM}" = "none" ] || [ "${HW_CAM:-}" = "none" ]; then
   mark lot-camera-backend FAIL "camera-back=none — virtualscene inactive; STOP before retries"
   flush_results
-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
+  "$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"
   exit 1
+elif [ "${HW_CAM:-}" = "virtualscene" ]; then
+  mark lot-camera-backend PASS "virtualscene proven by config.ini (cli='${CLI_CAM}' info; dumpsys=${DUMP_VS:-0} info)"
 else
-  mark lot-camera-backend FAIL "virtualscene not proven (hw='${HW_CAM:-missing}' prop='${CAM_PROP:-unset}' dumpsys=0) — fail-fast"
-  flush_results
-  "$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"
-  exit 1
+  mark lot-camera-backend WARN "camera backend inconclusive (hw='${HW_CAM:-missing}' cli='${CLI_CAM}') — continuing L1–L6"
 fi
 
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
@@ -232,8 +286,12 @@ clear_sys || true
 tap_exact "Wait" >/dev/null 2>&1 || tap_exact "Close app" >/dev/null 2>&1 || true
 
 # ------------------------------------------------------------------ install
-ADB_TMO=600 adb install -r -t -g "$APK_RIDER" >/dev/null 2>&1 && r1=0 || r1=1
-ADB_TMO=600 adb install -r -t -g "$APK_DRIVER" >/dev/null 2>&1 && r2=0 || r2=1
+# Keep adb install output in the log (never discard it): install failures are a
+# recurring harness signal.
+INSTALL_RIDER_OUT=$(ADB_TMO=600 adb install -r -t -g "$APK_RIDER" 2>&1) && r1=0 || r1=1
+while IFS= read -r line; do [ -n "$line" ] && log "install rider: $line"; done <<< "$INSTALL_RIDER_OUT"
+INSTALL_DRIVER_OUT=$(ADB_TMO=600 adb install -r -t -g "$APK_DRIVER" 2>&1) && r2=0 || r2=1
+while IFS= read -r line; do [ -n "$line" ] && log "install driver: $line"; done <<< "$INSTALL_DRIVER_OUT"
 if [ $r1 -eq 0 ] && [ $r2 -eq 0 ]; then
   mark apk-install PASS "Rider + Driver installed"
 else
@@ -245,6 +303,7 @@ write_prefs "$DRIVER_PKG" "${DRIVER_TOKEN:-}" "$DRIVER_ID" "E2E Driver Lot" "e2e
 whitelist_battery "$DRIVER_PKG" "$RIDER_PKG"
 
 # ================================================================== L1 / L2 Rider
+L1_OFF=$(logcat_offset)
 grant_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 # Navigate: Menu → Profil (best-effort FR strings)
@@ -252,23 +311,29 @@ try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
 try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
 cap lot-rider-camera-ok L1-lot-rider-camera-ok "$RIDER_PKG" 25
-if logcat_has_fatal "$RIDER_PKG"; then
+if logcat_has_fatal "$RIDER_PKG" "$L1_OFF"; then
   mark lot-rider-camera-ok FAIL "FATAL in logcat after L1"
 else
   # cap already marked via MARK; if cap failed, leave FAIL
   :
 fi
 
+# `pm revoke` closes the app: relaunch, re-navigate, THEN trigger the photo and deny.
+L2_OFF=$(logcat_offset)
 revoke_camera "$RIDER_PKG"
+launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
+try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
+try_tap "$RIDER_PKG" "Profil" "Modifier le profil" "Éditer" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "photo" "Caméra" || true
 # System permission dialog: Deny
 try_tap "$RIDER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
 cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
-if logcat_has_fatal "$RIDER_PKG"; then
+if logcat_has_fatal "$RIDER_PKG" "$L2_OFF"; then
   mark lot-rider-camera-denied FAIL "FATAL in logcat after L2"
 fi
 
 # ================================================================== L3 / L4 Driver
+L3_OFF=$(logcat_offset)
 grant_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
 try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
@@ -284,23 +349,56 @@ try_tap "$DRIVER_PKG" "véhicule" "Infos véhicule" "Vérification véhicule" ||
 try_tap "$DRIVER_PKG" "Prendre une photo" || true
 cap lot-driver-camera-vehicle L3c-lot-driver-camera-vehicle "$DRIVER_PKG" 20
 
+# Same as Rider L2: `pm revoke` closes the app, so relaunch + re-navigate before deny.
+L4_OFF=$(logcat_offset)
 revoke_camera "$DRIVER_PKG"
+launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
+try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
+try_tap "$DRIVER_PKG" "Profil" "Modifier" || true
 try_tap "$DRIVER_PKG" "Prendre une photo" || true
 try_tap "$DRIVER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
 cap lot-driver-camera-denied L4-lot-driver-camera-denied "$DRIVER_PKG" 20
-if logcat_has_fatal "$DRIVER_PKG"; then
+if logcat_has_fatal "$DRIVER_PKG" "$L4_OFF"; then
   mark lot-driver-camera-denied FAIL "FATAL in logcat after L4"
 fi
 
 # ================================================================== L5 KYC admin
-# Admin approve is web-only (admin/driver/verification-approve/{id}) — no public API.
-# Without ADMIN_SESSION / helper secret, mark FAIL with explicit gap (no invention).
+# Helper POST /api/e2e/kyc/{pending|approve}/{id} (E2E_ROUTES + host gate on backend).
+# Remise « en attente » avant chaque essai, puis approve. DRIVER_ID lot ≥ 900000.
+# Never log URL/token; ::add-mask:: BEFORE any use. No curl -v / set -x.
 if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:-}" ]; then
+  approve_url="${GALASS_E2E_ADMIN_APPROVE_URL%/}"
+  case "$approve_url" in
+    */[0-9][0-9][0-9][0-9][0-9][0-9]*) ;; # déjà …/approve/<id>
+    *) approve_url="${approve_url}/${DRIVER_ID}" ;;
+  esac
+  pending_url="${approve_url/\/approve\//\/pending\/}"
+  if [ "$pending_url" = "$approve_url" ]; then
+    pending_url="${approve_url%/approve*}/pending/${DRIVER_ID}"
+  fi
+
+  # Mask secrets/URLs before curl or logs (GHA redacts subsequent output).
+  printf '%s\n' "::add-mask::${GALASS_E2E_ADMIN_TOKEN}"
+  printf '%s\n' "::add-mask::${GALASS_E2E_ADMIN_APPROVE_URL}"
+  printf '%s\n' "::add-mask::${approve_url}"
+  printf '%s\n' "::add-mask::${pending_url}"
+
+  pend_code=$(curl -sS -o "$OUT/kyc-pending.json" -w "%{http_code}" \
+    -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
+    -H "dev-token: ${DEV_TOKEN}" \
+    -H "Accept: application/json" \
+    "${pending_url}" 2>/dev/null || true)
+  : "${pend_code:=000}"
+  log "L5 pending HTTP $pend_code"
+
   code=$(curl -sS -o "$OUT/kyc-approve.json" -w "%{http_code}" \
     -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
     -H "dev-token: ${DEV_TOKEN}" \
-    "${GALASS_E2E_ADMIN_APPROVE_URL}" || echo 000)
-  if [ "$code" = "200" ] || [ "$code" = "302" ]; then
+    -H "Accept: application/json" \
+    "${approve_url}" 2>/dev/null || true)
+  : "${code:=000}"
+  log "L5 approve HTTP $code"
+  if [ "$code" = "200" ]; then
     launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
     try_tap "$DRIVER_PKG" "Actualiser" "Rafraîchir" "Profil" || true
     sleep 3
@@ -309,11 +407,11 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     try_tap "$RIDER_PKG" "Profil" "inscription" || true
     cap lot-rider-kyc-refresh L5b-lot-rider-kyc-refresh "$RIDER_PKG" 20
   else
-    mark lot-kyc-refresh FAIL "admin approve HTTP $code"
+    mark lot-kyc-refresh FAIL "admin approve HTTP $code (pending was $pend_code)"
     mark lot-rider-kyc-refresh FAIL "skipped: admin approve failed"
   fi
 else
-  mark lot-kyc-refresh FAIL "no public API: admin verification-approve is web-only; set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN or add staging helper"
+  mark lot-kyc-refresh FAIL "set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN (staging helper)"
   mark lot-rider-kyc-refresh FAIL "blocked on lot-kyc-refresh (admin API gap)"
 fi
 
@@ -328,7 +426,7 @@ kill "$LOGCAT_PID" 2>/dev/null || true
 
 # Aligné sur run.sh : le code de sortie de log_scan est la vérité (stdout = détail).
 # Bug essai 3 : case sur head stdout (« bytes=… ») → FAIL malgré prod_hits=0.
-LOG_OUT=$(bash -c '. "$1"; log_scan "$2" "${3:-}" 200' _ e2e/logcheck.sh "$OUT/logcat/full.log" "${STAGING_HOST:-}")
+LOG_OUT=$(bash -c '. "$1"; log_scan "$2" "${3:-}" 200' _ "$SCRIPT_DIR/logcheck.sh" "$OUT/logcat/full.log" "${STAGING_HOST:-}")
 LOG_RC=$?
 case "$LOG_RC" in
   0) mark no-prod-calls PASS "0 galassapp.com in logcat ($(printf '%s' "$LOG_OUT" | tr '\n' ' '))" ;;
@@ -338,5 +436,5 @@ case "$LOG_RC" in
 esac
 
 flush_results
-"$PY" e2e/report.py "$OUT" --p0 "$P0_CSV"; report_rc=$?
+"$PY" "$SCRIPT_DIR/report.py" "$OUT" --p0 "$P0_CSV"; report_rc=$?
 exit "$report_rc"

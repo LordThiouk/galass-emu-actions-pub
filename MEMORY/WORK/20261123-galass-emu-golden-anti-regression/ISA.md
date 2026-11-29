@@ -8,7 +8,7 @@ progress: 0/4
 algorithm: 8.20.2
 isa_spec: 2.21.0
 started: 2026-11-23T12:00:00Z
-updated: 2026-11-28T06:23:22.696Z
+updated: 2026-11-29T04:58:58.841Z
 parent: null
 principal_stated_goal: "Méthode anti-régression UI multistop — harnais emu : repère invisible stable (remplace les compteurs x/N textuels), planche e2e branche vs main, validation finale multistop (arrêts + contrats d'écran + zéro écart golden non accepté)"
 principal_stated_goal_source: principal
@@ -16,7 +16,7 @@ principal_stated_goal_signal: 5
 principal_stated_goal_locked: 2026-11-23T12:00:00Z
 context_sufficient: true
 interview_invoked: false
-isa_stamp: hmac-sha256:c3679f58179697aa2a8954fdf1c4826c06f7c7c7c7ecec683a0d722cdae08ec8
+isa_stamp: hmac-sha256:0ca1cf943e5fa16ac3f183e6dced1627358f3f1c7c00e2d0e4d457f270454ae3
 ---
 
 ## Problem
@@ -64,6 +64,7 @@ Un harnais qui (1) survit au retrait des compteurs x/N sans perdre la détection
 - **2026-11-23 — Le rouge ne nomme qu'une des quatre régressions attendues, et c'est une mesure, pas un choix.** Les goldens venant de `main`, ils figent l'état de `main`. Contrat d'écran Rider (`test/widget/course_en_cours_contract_test.dart`, mêmes fixtures) mesuré sur les deux arbres : ISC-F4-25 PASS sur `main` / FAIL sur la branche (régression introduite par la branche → c'est elle que l'écart pixel de `course_en_cours_simple` révèle) ; ISC-F4-26 FAIL/FAIL et ISC-F4-27 FAIL/FAIL (défauts **préexistants** sur `main`, donc figés par la référence, invisibles en diff) ; ISC-F4-28 PASS/PASS (aucune disparition du SOS mesurée en `RIDE_RUNNING` — l'écart Papa/code porte donc sur un autre état que RUNNING). Conséquence écrite dans les deux README : « vert = zéro écart vs la référence », jamais « aucune régression ».
 - **2026-11-28 — État réel post-E1 : marqueurs Driver = textes visibles, aucun Semantics `galass.driver.*`.** Lecture au tip `6f8dba0` de `e2e/run.sh` : `MARK_driver_stop1_done` exige `Arrêt 1`, `Arrêt 2`, `Terminer la course` et l'ancre `Medina` ; `MARK_driver_stop2_done` exige `Arrêt 1`, `Arrêt 2`, `Destination`, `Terminer la course` et l'ancre `Fann` ; les deux nient l'offre et les anciens bandeaux `1/2`/`2/2`. Aucun `Semantics`/`ValueKey` `galass.driver.*` n'est posé par l'app. Le leg Vera (`308decf`, branche `feat/multistop-e2e-2026-11-15`) qui fixait le contrat `galass.driver.stops=<done>/<total>` n'est donc pas l'état réel. Conséquence : ISC-EMU-1 reste ouvert (le repère stable invisible exigé n'existe pas) ; les marqueurs actuels survivent au retrait des compteurs x/N mais restent dépendants des libellés visibles. Le tip de #15 (`cursor/artemis-visible-markers-e410`, `68af0c2`) est un delta de 2 fichiers (retrait de `Destination` du marqueur stop2, assertions `galass.driver` absentes) absorbable dans #14 ; il n'a pas été absorbé dans ce tour (scope ISATool).
 - **2026-11-28 — Audit ISC-EMU : 0/4 fermé, aucune preuve CI nommée au tip.** ISC-EMU-4 avait été cochée sur une trace locale (`c6a782e`, puis `b4b0c91`) mais `golden-diff.yml` n'a jamais été dispatché et les goldens ne sont pas sur la base (`exit 2`) : la porte n'a pas tourné en CI sur une PR de test. ISC-EMU-1/2/3 restent ouverts (repère invisible absent, pas de planche e2e branche-vs-main, pas de verdict e2e global). `progress` recalculé par ISATool à 0/4.
+**2026-11-29 — Papa 04:40 virtualscene.** artemis-staging-e2e.yml : GPU lot = swangle_indirect ; pre-emu = bash e2e/boot-diag-pre.sh (virtualscene + swangle_indirect). Pas de merge PR #19. Pas d’essai 5.
 
 ## Features
 
