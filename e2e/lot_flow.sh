@@ -132,6 +132,44 @@ tap_rel() {
   sleep 2
 }
 DENY_RE="Don.{1,8}t allow|Deny|Refuser|Ne pas autoriser"
+# Attend qu'un texte (regex) soit visible (texte ou content-desc) avant d'agir ; essai 16 : le tap
+# partait pendant le chargement de l'app et la feuille « Prendre une photo » ne s'ouvrait jamais.
+wait_text() {
+  local re="$1" tmo="${2:-45}" t=0
+  while [ "$t" -lt "$tmo" ]; do
+    if ui_xml && "$PY" - "$UI_XML_PATH" "$re" <<'PYW'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+rx = re.compile(sys.argv[2], re.I)
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
+    if rx.search(((t.group(1) if t else "") + " " + (d.group(1) if d else ""))):
+        sys.exit(0)
+sys.exit(1)
+PYW
+    then return 0; fi
+    sleep 2; t=$((t + 3))
+  done
+  log "wait_text: introuvable /$re/ après ${tmo}s"; return 1
+}
+# Trace les textes visibles (diagnostic des écrans non instrumentés).
+log_screen() {
+  ui_xml || return 0
+  log "écran $1: $("$PY" - "$UI_XML_PATH" <<'PYL'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+out = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    n = m.group(0)
+    for a in (r' text="([^"]*)"', r'content-desc="([^"]*)"'):
+        x = re.search(a, n)
+        if x and x.group(1).strip() and x.group(1).strip()[:40] not in out:
+            out.append(x.group(1).strip()[:40])
+print(out[:25])
+PYL
+)"
+}
 # La caméra du système (com.android.camera2) passe au premier plan et y reste : on la ferme
 # après chaque capture pour que l'app reprenne la main (essai 13 : L5b voyait encore la caméra).
 CAMERA_PKG="com.android.camera2"
@@ -388,9 +426,10 @@ L1_OFF=$(logcat_offset)
 grant_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 # Navigate: Menu → Profil (best-effort FR strings)
-try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$RIDER_PKG" "Profil" || true
-try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
+wait_text "Partons pour une course|Où allez-vous" 60 || true
+tap_text_any "^Menu" 15 || true; log_screen "Rider après Menu"
+tap_text_any "^Profil|Mon profil|Mon compte|Compte" 15 || true; log_screen "Rider après Profil"
+tap_text_any "Modifier le profil|Éditer" 15 || true; log_screen "Rider après Modifier"
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 cap lot-rider-camera-ok L1-lot-rider-camera-ok "$CAMERA_PKG" 25
@@ -406,9 +445,10 @@ fi
 L2_OFF=$(logcat_offset)
 revoke_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
-try_tap "$RIDER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$RIDER_PKG" "Profil" || true
-try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
+wait_text "Partons pour une course|Où allez-vous" 60 || true
+tap_text_any "^Menu" 15 || true
+tap_text_any "^Profil|Mon profil|Mon compte|Compte" 15 || true
+tap_text_any "Modifier le profil|Éditer" 15 || true
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 # System permission dialog (permissioncontroller): Deny — pas de filtre de package.
@@ -425,7 +465,8 @@ grant_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
 # Le Driver (dv=0) ouvre directement « Informations chauffeur » : un champ « Photo Permis (Recto) »
 # ouvre la feuille « Prendre une photo » (ImageSourceSheet), puis la caméra du système.
-sleep 3
+wait_text "Informations chauffeur" 60 || true
+sleep 2
 tap_rel 500 470   # champ « Photo Permis (Recto) » (sans libellé dans le dump)
 cap lot-driver-camera-profile L3a-lot-driver-camera-profile "$DRIVER_PKG" 20
 
@@ -441,7 +482,8 @@ mark lot-driver-camera-vehicle INCONCLUSIVE "écran véhicule accessible seuleme
 L4_OFF=$(logcat_offset)
 revoke_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
-sleep 3
+wait_text "Informations chauffeur" 60 || true
+sleep 2
 tap_rel 500 470
 tap_text_any "Prendre une photo" 15 || true
 tap_text_any "$DENY_RE" 15 0.3 || true
@@ -504,7 +546,10 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     # Pas de relance ni de tap : l'écran doit se mettre à jour tout seul (jusqu'à 45 s = 9 cycles).
     cap lot-kyc-refresh L5-lot-kyc-refresh "$DRIVER_PKG" 45
     launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 30 || true
-    try_tap "$RIDER_PKG" "Profil" "inscription" || true
+    wait_text "Partons pour une course|Où allez-vous" 60 || true
+    tap_text_any "^Menu" 15 || true
+    tap_text_any "^Profil|inscription|Compléter" 15 || true
+    log_screen "Rider L5b"
     cap lot-rider-kyc-refresh L5b-lot-rider-kyc-refresh "$RIDER_PKG" 20
   else
     mark lot-kyc-refresh FAIL "admin approve HTTP $code (pending was $pend_code)"

@@ -10,7 +10,11 @@ def check(c, m):
 
 # 1. « Profil » (titre non cliquable) ne doit plus court-circuiter « Modifier le profil ».
 check('"Profil" "Modifier le profil"' not in src, "Profil + Modifier le profil dans un même try_tap")
-check(src.count('try_tap "$RIDER_PKG" "Modifier le profil" "Éditer"') == 2, "L1 et L2 doivent taper Modifier le profil seul")
+check(src.count('tap_text_any "Modifier le profil|Éditer" 15') == 2, "L1 et L2 doivent taper Modifier le profil seul (tap_text_any)")
+# 1b. essai 16 : attendre l'écran avant de taper (Driver) et naviguer Menu -> Profil (Rider).
+check(src.count('wait_text "Informations chauffeur" 60') == 2, "L3a et L4 doivent attendre « Informations chauffeur »")
+check(src.count('wait_text "Partons pour une course|Où allez-vous" 60') == 3, "L1, L2 et L5b doivent attendre l'accueil Rider")
+check(src.count('tap_text_any "^Menu" 15') >= 3, "Rider : Menu tapé par tap_text_any (L1, L2, L5b)")
 check(src.count('tap_photo_badge "$RIDER_PKG"') == 2, "badge photo tapé en L1 et L2")
 
 # 2. Le badge photo (icône sans texte) est trouvé dans un dump réaliste, pas les autres nœuds.
