@@ -1036,9 +1036,9 @@ snap() {
         st=ACTION_MISS
         _ulog "snap $name: premier plan $cur != $pkg après capture"
       elif ! _spec_ok "$spec"; then
-        # Snackbar Rider (refus caméra) : message éphémère, déjà parti au second dump. La capture
+        # Snackbar Rider/Driver (refus caméra) : message éphémère, déjà parti au second dump. La capture
         # pixels prise juste après le dump qui a trouvé le marqueur reste la preuve (essai 20).
-        if [ "$point" = "lot-rider-camera-denied" ]; then
+        if [ "$point" = "lot-rider-camera-denied" ] || [ "$point" = "lot-driver-camera-denied" ]; then
           _ulog "snap $name: marqueur éphémère absent au second dump (snackbar), capture gardée"
         else
           st=ACTION_MISS
