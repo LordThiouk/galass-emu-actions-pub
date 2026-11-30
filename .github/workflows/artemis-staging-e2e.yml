@@ -253,6 +253,9 @@ jobs:
             echo "action=continue_e2e_diagnostic_no_regen"
           } | tee -a e2e-out/golden-diagnostic.txt
       - name: Build APK (staging, debug, même job, pas d'upload)
+        env:
+          # Essai 19 : OOM « Java heap space » (JetifyTransform) au build Driver — plus de heap Gradle.
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
         run: |
           for a in rider driver; do
             (cd src/$a && flutter pub get >/dev/null && flutter build apk --debug --dart-define=API_BASE_URL="$BASE" 2>&1 | tail -n 15; test -f build/app/outputs/flutter-apk/app-debug.apk && (unzip -p build/app/outputs/flutter-apk/app-debug.apk "META-INF/*.RSA" 2>/dev/null | openssl pkcs7 -inform DER -print_certs 2>/dev/null | openssl x509 -noout -fingerprint -sha1 || true))
