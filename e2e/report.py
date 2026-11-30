@@ -66,7 +66,7 @@ backend-flow no-prod-calls""".split()
 # Utilisée uniquement par e2e/lot_flow.sh via report.py --p0.
 P0_LOT = """api-preflight apk-base-url emulator-boot apk-install
 lot-rider-camera-ok lot-rider-camera-denied
-lot-driver-camera-profile lot-driver-camera-permit lot-driver-camera-vehicle
+lot-driver-camera-profile lot-driver-camera-permit
 lot-driver-camera-denied
 lot-kyc-refresh
 no-prod-calls""".split()
@@ -84,7 +84,7 @@ UI_POINTS = {
     # Lot camera / KYC captures (P0_LOT only — never gate multistop).
     "lot-rider-camera-ok", "lot-rider-camera-denied",
     "lot-driver-camera-profile", "lot-driver-camera-permit",
-    "lot-driver-camera-vehicle", "lot-driver-camera-denied",
+    "lot-driver-camera-denied",
     "lot-kyc-refresh",
 }
 

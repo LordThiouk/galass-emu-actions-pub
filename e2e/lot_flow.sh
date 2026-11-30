@@ -236,7 +236,7 @@ PY
 # P0_LOT — mirrored from report.P0_LOT (test_p0_lot_matches_lot_flow).
 P0_POINTS="api-preflight apk-base-url emulator-boot apk-install \
 lot-rider-camera-ok lot-rider-camera-denied \
-lot-driver-camera-profile lot-driver-camera-permit lot-driver-camera-vehicle \
+lot-driver-camera-profile lot-driver-camera-permit \
 lot-driver-camera-denied \
 lot-kyc-refresh \
 no-prod-calls"
@@ -247,7 +247,6 @@ MARK_lot_rider_camera_ok='+Shutter|+Obturateur|+Déclencheur|-FATAL'
 MARK_lot_rider_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
 MARK_lot_driver_camera_profile='+Prendre une photo|+Profil|+photo|-Envoyer le code'
 MARK_lot_driver_camera_permit='+Shutter|+Obturateur|+Déclencheur|-Envoyer le code'
-MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule|-Envoyer le code'
 MARK_lot_driver_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
 MARK_lot_kyc_refresh='+En ligne|+Hors ligne|+déjà vérifi|+éhicule|-en attente|-en cours|-Envoyer le code'
 
@@ -473,9 +472,7 @@ tap_text_any "Prendre une photo" 15 || true
 cap lot-driver-camera-permit L3b-lot-driver-camera-permit "$CAMERA_PKG" 25
 close_camera
 
-# L3c (photo du véhicule) : l'écran véhicule n'est atteint qu'une fois le permis validé (onVerified).
-# Non instrumenté ici : on le dit honnêtement au lieu d'un faux FAIL de navigation.
-mark lot-driver-camera-vehicle INCONCLUSIVE "écran véhicule accessible seulement après validation du permis : à instrumenter (essai suivant)"
+# L3c (photo du véhicule) retiré du périmètre P0 (décision Papa 30/11) : même composant ImageSourceSheet que le permis.
 
 # Same as Rider L2: `pm revoke` closes the app, so relaunch + re-navigate before deny.
 L4_OFF=$(logcat_offset)

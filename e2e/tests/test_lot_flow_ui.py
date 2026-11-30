@@ -39,7 +39,7 @@ if m:
     check(out == "692 652", "badge attendu 692 652, obtenu %r" % out)
 
 # 3. L'écran de connexion Driver ne peut plus valider un point Driver.
-for k in ("lot_driver_camera_profile", "lot_driver_camera_permit", "lot_driver_camera_vehicle", "lot_kyc_refresh"):
+for k in ("lot_driver_camera_profile", "lot_driver_camera_permit", "lot_kyc_refresh"):
     mm = re.search(r"^MARK_%s='([^']*)'" % k, src, re.M)
     check(bool(mm) and "-Envoyer le code" in mm.group(1), k + " doit exclure l'écran de connexion")
 
@@ -51,7 +51,7 @@ check(src.count("tap_rel 500 470") == 2, "Driver L3a et L4 tapent le champ Photo
 check(src.count('tap_text_any "$DENY_RE"') == 2, "refus de permission L2 (Rider) et L4 (Driver) sans filtre de package")
 check(src.count('tap_text_any "$DENY_RE" 15 0.3') == 2, "lecture de l'écran juste après le refus (le message FR disparaît vite)")
 check('try_tap "$RIDER_PKG" "Deny"' not in src and 'try_tap "$DRIVER_PKG" "Deny"' not in src, "plus de refus filtré sur le package de l'app")
-check("mark lot-driver-camera-vehicle INCONCLUSIVE" in src, "L3c honnêtement INCONCLUSIVE (écran véhicule non atteint)")
+check("lot-driver-camera-vehicle" not in src, "L3c retiré du périmètre (décision Papa 30/11)")
 dm = re.search(r'^DENY_RE="([^"]*)"', src, re.M)
 check(bool(dm), "DENY_RE absent")
 if dm:
