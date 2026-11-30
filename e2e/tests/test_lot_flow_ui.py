@@ -37,14 +37,35 @@ for k in ("lot_driver_camera_profile", "lot_driver_camera_permit", "lot_driver_c
 
 # 4. Essai 13 : caméra du système, fermeture après capture, L3 Driver, L5 sans relance.
 check('cap lot-rider-camera-ok L1-lot-rider-camera-ok "$CAMERA_PKG"' in src, "L1 doit capturer l'app caméra du système")
-check(src.count("\nclose_camera\n") >= 5, "close_camera après chaque capture caméra (L1,L2,L3b,L3c,L4)")
-check('try_tap "$DRIVER_PKG" "Photo Permis (Recto)"' in src, "Driver L3/L4 doivent taper Photo Permis (Recto)")
+check(src.count("\nclose_camera\n") >= 4, "close_camera après chaque capture caméra (L1,L2,L3b,L4)")
+# Essai 14 : champs photo Driver sans libellé dans le dump -> tap par position ; permission -> tout package.
+check(src.count("tap_rel 500 470") == 2, "Driver L3a et L4 tapent le champ Photo Permis (Recto) par position")
+check(src.count('tap_text_any "$DENY_RE"') == 2, "refus de permission L2 (Rider) et L4 (Driver) sans filtre de package")
+check('try_tap "$RIDER_PKG" "Deny"' not in src and 'try_tap "$DRIVER_PKG" "Deny"' not in src, "plus de refus filtré sur le package de l'app")
+check("mark lot-driver-camera-vehicle INCONCLUSIVE" in src, "L3c honnêtement INCONCLUSIVE (écran véhicule non atteint)")
+dm = re.search(r'^DENY_RE="([^"]*)"', src, re.M)
+check(bool(dm), "DENY_RE absent")
+if dm:
+    for lab in ("Don\u2019t allow", "Don't allow", "Don&#8217;t allow", "Deny", "Refuser"):
+        check(re.search(dm.group(1), lab, re.I) is not None, "DENY_RE ne reconnaît pas " + lab)
+# tap_text_any : trouve le bouton de la fenêtre système, ignore le reste.
+mt = re.search(r"<<'PYT'\n(.*?)\nPYT\n", src, re.S)
+check(bool(mt), "script tap_text_any introuvable")
+if mt:
+    nd = lambda t, b: '<node class="android.widget.Button" text="%s" content-desc="" clickable="true" bounds="%s" />' % (t, b)
+    xml2 = "<hierarchy>" + nd("Allow Galass to take pictures and record video?", "[100,900][980,1100]") + nd("While using the app", "[100,1200][980,1300]") + nd("Don\u2019t allow", "[100,1500][980,1600]") + "</hierarchy>"
+    with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8") as fh:
+        fh.write(xml2)
+    out = subprocess.run([sys.executable, "-c", mt.group(1), fh.name, dm.group(1) if dm else "x"], capture_output=True, text=True).stdout.strip()
+    os.unlink(fh.name)
+    check(out == "540 1550", "tap_text_any attendu 540 1550, obtenu %r" % out)
 mm = re.search(r"^MARK_lot_rider_camera_ok='([^']*)'", src, re.M)
 check(bool(mm) and "+Shutter" in mm.group(1), "marker L1 = Shutter (caméra système)")
 i_pend = src.index('curl -sS -o "$OUT/kyc-pending.json"')
 i_appr = src.index('curl -sS -o "$OUT/kyc-approve.json"')
 between = src[i_pend:i_appr]
 check('launch "$DRIVER_PKG"' in between and "sleep 12" in between, "laisser l'app voir l'état en attente avant approve")
+check('am force-stop "$DRIVER_PKG"' in between, "relance À FROID du Driver après pending (PendingKycRefresh ne démarre que si pending au chargement)")
 i_cap = src.index("cap lot-kyc-refresh L5-lot-kyc-refresh")
 after = src[src.index('log "L5 approve HTTP $code"'):i_cap]
 check('launch "$DRIVER_PKG"' not in after and "try_tap" not in after, "aucune relance ni tap entre approve et la capture L5")

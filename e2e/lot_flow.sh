@@ -88,6 +88,50 @@ PYB
   adb shell input tap $xy
   sleep 2
 }
+# Boîtes système (permission caméra) et champs photo sans libellé dans l'arbre d'accessibilité.
+# tap_text_any : cherche un texte/desc par regex dans le dump, QUEL QUE SOIT le package au premier plan
+# (la fenêtre « Allow Galass to take pictures… » appartient à permissioncontroller, pas à l'app).
+tap_text_any() {
+  local re="$1" tmo="${2:-12}" t=0 xy
+  while [ "$t" -lt "$tmo" ]; do
+    xy=""
+    if ui_xml; then
+      xy=$("$PY" - "$UI_XML_PATH" "$re" <<'PYT'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+rx = re.compile(sys.argv[2], re.I)
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    d = re.search(r'content-desc="([^"]*)"', n)
+    s = ((t.group(1) if t else "") + " " + (d.group(1) if d else "")).strip()
+    if not s or not rx.search(s):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PYT
+)
+    fi
+    if [ -n "$xy" ]; then adb shell input tap $xy; sleep 2; return 0; fi
+    sleep 2; t=$((t + 2))
+  done
+  log "tap_text_any: introuvable /$re/"
+  return 1
+}
+# tap_rel X Y en millièmes de l'écran (essai 14 : les champs « Photo Permis » n'ont ni texte ni desc
+# dans le dump uiautomator ; sur la capture Recto ≈ (50 %, 47 %), Verso ≈ (50 %, 57,4 %)).
+tap_rel() {
+  local sz W H
+  sz=$(adb shell wm size 2>/dev/null | grep -o '[0-9]\+x[0-9]\+' | tail -1)
+  W=${sz%x*}; H=${sz#*x}
+  [ -n "$W" ] && [ -n "$H" ] || { W=1080; H=2400; }
+  adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000))
+  sleep 2
+}
+DENY_RE="Don.{1,8}t allow|Deny|Refuser|Ne pas autoriser"
 # La caméra du système (com.android.camera2) passe au premier plan et y reste : on la ferme
 # après chaque capture pour que l'app reprenne la main (essai 13 : L5b voyait encore la caméra).
 CAMERA_PKG="com.android.camera2"
@@ -167,7 +211,7 @@ MARK_lot_driver_camera_profile='+Prendre une photo|+Profil|+photo|-Envoyer le co
 MARK_lot_driver_camera_permit='+Shutter|+Obturateur|+Déclencheur|-Envoyer le code'
 MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule|-Envoyer le code'
 MARK_lot_driver_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
-MARK_lot_kyc_refresh='+En ligne|+Hors ligne|+déjà vérifi|-en attente|-en cours|-Envoyer le code'
+MARK_lot_kyc_refresh='+En ligne|+Hors ligne|+déjà vérifi|+éhicule|-en attente|-en cours|-Envoyer le code'
 MARK_lot_rider_kyc_refresh='+Profil|+Complét|+inscription|+vérifi'
 
 write_flags() { :; }
@@ -367,8 +411,8 @@ try_tap "$RIDER_PKG" "Profil" || true
 try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
-# System permission dialog: Deny
-try_tap "$RIDER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
+# System permission dialog (permissioncontroller): Deny — pas de filtre de package.
+tap_text_any "$DENY_RE" 15 || true
 cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
 close_camera
 if logcat_has_fatal "$RIDER_PKG" "$L2_OFF"; then
@@ -381,26 +425,26 @@ grant_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
 # Le Driver (dv=0) ouvre directement « Informations chauffeur » : un champ « Photo Permis (Recto) »
 # ouvre la feuille « Prendre une photo » (ImageSourceSheet), puis la caméra du système.
-try_tap "$DRIVER_PKG" "Photo Permis (Recto)" || true
+sleep 3
+tap_rel 500 470   # champ « Photo Permis (Recto) » (sans libellé dans le dump)
 cap lot-driver-camera-profile L3a-lot-driver-camera-profile "$DRIVER_PKG" 20
 
-try_tap "$DRIVER_PKG" "Prendre une photo" || true
+tap_text_any "Prendre une photo" 15 || true
 cap lot-driver-camera-permit L3b-lot-driver-camera-permit "$CAMERA_PKG" 25
 close_camera
 
-# L3c (photo du véhicule) : écran non vu à ce jour, navigation best-effort (à confirmer au prochain essai).
-try_tap "$DRIVER_PKG" "véhicule" "Infos véhicule" "Vérification véhicule" || true
-try_tap "$DRIVER_PKG" "Prendre une photo" || true
-cap lot-driver-camera-vehicle L3c-lot-driver-camera-vehicle "$DRIVER_PKG" 20
-close_camera
+# L3c (photo du véhicule) : l'écran véhicule n'est atteint qu'une fois le permis validé (onVerified).
+# Non instrumenté ici : on le dit honnêtement au lieu d'un faux FAIL de navigation.
+mark lot-driver-camera-vehicle INCONCLUSIVE "écran véhicule accessible seulement après validation du permis : à instrumenter (essai suivant)"
 
 # Same as Rider L2: `pm revoke` closes the app, so relaunch + re-navigate before deny.
 L4_OFF=$(logcat_offset)
 revoke_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
-try_tap "$DRIVER_PKG" "Photo Permis (Recto)" || true
-try_tap "$DRIVER_PKG" "Prendre une photo" || true
-try_tap "$DRIVER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
+sleep 3
+tap_rel 500 470
+tap_text_any "Prendre une photo" 15 || true
+tap_text_any "$DENY_RE" 15 || true
 cap lot-driver-camera-denied L4-lot-driver-camera-denied "$DRIVER_PKG" 20
 close_camera
 if logcat_has_fatal "$DRIVER_PKG" "$L4_OFF"; then
@@ -439,6 +483,9 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
   # L'app interroge le serveur toutes les 5 s tant que dv/vv = 2 (PendingKycRefresh). On la laisse
   # voir « en attente » (essai 13 : pending et approve tombaient dans la même seconde).
   if [ "$pend_code" = "200" ]; then
+    # PendingKycRefresh ne démarre que si le statut est « en attente » au chargement de l'écran :
+    # relance À FROID (essai 14 : l'écran restait ouvert avec le formulaire vide, dv=0 au chargement).
+    adb shell am force-stop "$DRIVER_PKG" >/dev/null 2>&1 || true; sleep 2
     launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
     sleep 8
     ui_xml && cp "$UI_XML_PATH" "$OUT/ui/L5a-kyc-pending-seen.xml" 2>/dev/null || true
