@@ -35,6 +35,9 @@ DRIVER_PKG = "sn.galass.galassdriver"
 # a deliberately re-timed capture of the same UI state whose evidence is non-XML.
 REVISITED = {
     ("rider-home-loaded", "rider-home-after"),
+    # Même application Android Camera (virtualscene) ouverte par le Rider (L1) puis par le
+    # Driver (L3b) : deux écrans caméra identiques par construction, pas une copie.
+    ("lot-rider-camera-ok", "lot-driver-camera-permit"),
     # Même écran RUNNING jambe 1 par design : 21 = départ, 22 = carte horodatée
     # en cours de jambe 1. Les pins/polyline ne sont pas visibles en XML (seule la
     # carte/PNG les porte, preuve pixel archivée GPG) et les marqueurs textuels sont
