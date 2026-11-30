@@ -35,6 +35,22 @@ for k in ("lot_driver_camera_profile", "lot_driver_camera_permit", "lot_driver_c
     mm = re.search(r"^MARK_%s='([^']*)'" % k, src, re.M)
     check(bool(mm) and "-Envoyer le code" in mm.group(1), k + " doit exclure l'écran de connexion")
 
+# 4. Essai 13 : caméra du système, fermeture après capture, L3 Driver, L5 sans relance.
+check('cap lot-rider-camera-ok L1-lot-rider-camera-ok "$CAMERA_PKG"' in src, "L1 doit capturer l'app caméra du système")
+check(src.count("\nclose_camera\n") >= 5, "close_camera après chaque capture caméra (L1,L2,L3b,L3c,L4)")
+check('try_tap "$DRIVER_PKG" "Photo Permis (Recto)"' in src, "Driver L3/L4 doivent taper Photo Permis (Recto)")
+mm = re.search(r"^MARK_lot_rider_camera_ok='([^']*)'", src, re.M)
+check(bool(mm) and "+Shutter" in mm.group(1), "marker L1 = Shutter (caméra système)")
+i_pend = src.index('curl -sS -o "$OUT/kyc-pending.json"')
+i_appr = src.index('curl -sS -o "$OUT/kyc-approve.json"')
+between = src[i_pend:i_appr]
+check('launch "$DRIVER_PKG"' in between and "sleep 12" in between, "laisser l'app voir l'état en attente avant approve")
+i_cap = src.index("cap lot-kyc-refresh L5-lot-kyc-refresh")
+after = src[src.index('log "L5 approve HTTP $code"'):i_cap]
+check('launch "$DRIVER_PKG"' not in after and "try_tap" not in after, "aucune relance ni tap entre approve et la capture L5")
+mk = re.search(r"^MARK_lot_kyc_refresh='([^']*)'", src, re.M).group(1)
+check("-en attente" in mk and "+vérifi" not in mk, "marker L5 ne doit pas valider l'écran en attente")
+
 if fails:
     print("FAIL"); [print(" -", f) for f in fails]; sys.exit(1)
 print("OK test_lot_flow_ui")

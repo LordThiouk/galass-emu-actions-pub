@@ -88,6 +88,10 @@ PYB
   adb shell input tap $xy
   sleep 2
 }
+# La caméra du système (com.android.camera2) passe au premier plan et y reste : on la ferme
+# après chaque capture pour que l'app reprenne la main (essai 13 : L5b voyait encore la caméra).
+CAMERA_PKG="com.android.camera2"
+close_camera() { adb shell am force-stop "$CAMERA_PKG" >/dev/null 2>&1 || true; sleep 2; }
 launch() { adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 wait_fg() {
   local pkg="$1" tmo="${2:-45}" t0=$SECONDS
@@ -157,13 +161,13 @@ no-prod-calls"
 export P0_POINTS
 P0_CSV="$(echo $P0_POINTS | tr ' ' ',')"
 
-MARK_lot_rider_camera_ok='+Prendre une photo|+Caméra|+photo|-FATAL'
+MARK_lot_rider_camera_ok='+Shutter|+Obturateur|+Déclencheur|-FATAL'
 MARK_lot_rider_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
 MARK_lot_driver_camera_profile='+Prendre une photo|+Profil|+photo|-Envoyer le code'
-MARK_lot_driver_camera_permit='+Prendre une photo|+permis|+KYC|+document|-Envoyer le code'
+MARK_lot_driver_camera_permit='+Shutter|+Obturateur|+Déclencheur|-Envoyer le code'
 MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule|-Envoyer le code'
 MARK_lot_driver_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
-MARK_lot_kyc_refresh='+vérifi|+KYC|+déjà vérifi|+En ligne|-Envoyer le code'
+MARK_lot_kyc_refresh='+En ligne|+Hors ligne|+déjà vérifi|-en attente|-en cours|-Envoyer le code'
 MARK_lot_rider_kyc_refresh='+Profil|+Complét|+inscription|+vérifi'
 
 write_flags() { :; }
@@ -345,7 +349,8 @@ try_tap "$RIDER_PKG" "Profil" || true
 try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
-cap lot-rider-camera-ok L1-lot-rider-camera-ok "$RIDER_PKG" 25
+cap lot-rider-camera-ok L1-lot-rider-camera-ok "$CAMERA_PKG" 25
+close_camera
 if logcat_has_fatal "$RIDER_PKG" "$L1_OFF"; then
   mark lot-rider-camera-ok FAIL "FATAL in logcat after L1"
 else
@@ -365,6 +370,7 @@ try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 # System permission dialog: Deny
 try_tap "$RIDER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
 cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
+close_camera
 if logcat_has_fatal "$RIDER_PKG" "$L2_OFF"; then
   mark lot-rider-camera-denied FAIL "FATAL in logcat after L2"
 fi
@@ -373,28 +379,30 @@ fi
 L3_OFF=$(logcat_offset)
 grant_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
-try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$DRIVER_PKG" "Profil" "Modifier" || true
-try_tap "$DRIVER_PKG" "Prendre une photo" || true
+# Le Driver (dv=0) ouvre directement « Informations chauffeur » : un champ « Photo Permis (Recto) »
+# ouvre la feuille « Prendre une photo » (ImageSourceSheet), puis la caméra du système.
+try_tap "$DRIVER_PKG" "Photo Permis (Recto)" || true
 cap lot-driver-camera-profile L3a-lot-driver-camera-profile "$DRIVER_PKG" 20
 
-try_tap "$DRIVER_PKG" "KYC" "Données KYC" "Vérification" || true
 try_tap "$DRIVER_PKG" "Prendre une photo" || true
-cap lot-driver-camera-permit L3b-lot-driver-camera-permit "$DRIVER_PKG" 20
+cap lot-driver-camera-permit L3b-lot-driver-camera-permit "$CAMERA_PKG" 25
+close_camera
 
+# L3c (photo du véhicule) : écran non vu à ce jour, navigation best-effort (à confirmer au prochain essai).
 try_tap "$DRIVER_PKG" "véhicule" "Infos véhicule" "Vérification véhicule" || true
 try_tap "$DRIVER_PKG" "Prendre une photo" || true
 cap lot-driver-camera-vehicle L3c-lot-driver-camera-vehicle "$DRIVER_PKG" 20
+close_camera
 
 # Same as Rider L2: `pm revoke` closes the app, so relaunch + re-navigate before deny.
 L4_OFF=$(logcat_offset)
 revoke_camera "$DRIVER_PKG"
 launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
-try_tap "$DRIVER_PKG" "Menu" "Profil" "Compte" || true
-try_tap "$DRIVER_PKG" "Profil" "Modifier" || true
+try_tap "$DRIVER_PKG" "Photo Permis (Recto)" || true
 try_tap "$DRIVER_PKG" "Prendre une photo" || true
 try_tap "$DRIVER_PKG" "Deny" "Refuser" "Don’t allow" "Ne pas autoriser" || true
 cap lot-driver-camera-denied L4-lot-driver-camera-denied "$DRIVER_PKG" 20
+close_camera
 if logcat_has_fatal "$DRIVER_PKG" "$L4_OFF"; then
   mark lot-driver-camera-denied FAIL "FATAL in logcat after L4"
 fi
@@ -428,6 +436,16 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
   : "${pend_code:=000}"
   log "L5 pending HTTP $pend_code"
 
+  # L'app interroge le serveur toutes les 5 s tant que dv/vv = 2 (PendingKycRefresh). On la laisse
+  # voir « en attente » (essai 13 : pending et approve tombaient dans la même seconde).
+  if [ "$pend_code" = "200" ]; then
+    launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
+    sleep 8
+    ui_xml && cp "$UI_XML_PATH" "$OUT/ui/L5a-kyc-pending-seen.xml" 2>/dev/null || true
+    adb exec-out screencap -p > "$OUT/screens/L5a-kyc-pending-seen.png" 2>/dev/null || true
+    sleep 12
+  fi
+
   code=$(curl -sS -o "$OUT/kyc-approve.json" -w "%{http_code}" \
     -X POST -H "Authorization: Bearer ${GALASS_E2E_ADMIN_TOKEN}" \
     -H "dev-token: ${DEV_TOKEN}" \
@@ -436,10 +454,8 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
   : "${code:=000}"
   log "L5 approve HTTP $code"
   if [ "$code" = "200" ]; then
-    launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 30 || true
-    try_tap "$DRIVER_PKG" "Actualiser" "Rafraîchir" "Profil" || true
-    sleep 3
-    cap lot-kyc-refresh L5-lot-kyc-refresh "$DRIVER_PKG" 25
+    # Pas de relance ni de tap : l'écran doit se mettre à jour tout seul (jusqu'à 45 s = 9 cycles).
+    cap lot-kyc-refresh L5-lot-kyc-refresh "$DRIVER_PKG" 45
     launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 30 || true
     try_tap "$RIDER_PKG" "Profil" "inscription" || true
     cap lot-rider-kyc-refresh L5b-lot-rider-kyc-refresh "$RIDER_PKG" 20
