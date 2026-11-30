@@ -238,7 +238,7 @@ P0_POINTS="api-preflight apk-base-url emulator-boot apk-install \
 lot-rider-camera-ok lot-rider-camera-denied \
 lot-driver-camera-profile lot-driver-camera-permit lot-driver-camera-vehicle \
 lot-driver-camera-denied \
-lot-kyc-refresh lot-rider-kyc-refresh \
+lot-kyc-refresh \
 no-prod-calls"
 export P0_POINTS
 P0_CSV="$(echo $P0_POINTS | tr ' ' ',')"
@@ -250,7 +250,6 @@ MARK_lot_driver_camera_permit='+Shutter|+Obturateur|+Déclencheur|-Envoyer le co
 MARK_lot_driver_camera_vehicle='+Prendre une photo|+véhicule|+Photo du véhicule|-Envoyer le code'
 MARK_lot_driver_camera_denied='+Autorisation refus|+caméra est nécessaire|+accès à la caméra|-FATAL'
 MARK_lot_kyc_refresh='+En ligne|+Hors ligne|+déjà vérifi|+éhicule|-en attente|-en cours|-Envoyer le code'
-MARK_lot_rider_kyc_refresh='+Profil|+Complét|+inscription|+vérifi'
 
 write_flags() { :; }
 
@@ -545,20 +544,12 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
   if [ "$code" = "200" ]; then
     # Pas de relance ni de tap : l'écran doit se mettre à jour tout seul (jusqu'à 45 s = 9 cycles).
     cap lot-kyc-refresh L5-lot-kyc-refresh "$DRIVER_PKG" 45
-    launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 30 || true
-    wait_text "Partons pour une course|Où allez-vous" 60 || true
-    tap_text_any "^Menu" 15 || true
-    log_screen "Rider L5b"
-    # Pas de cible Rider définie pour ISC-22 (RegistrationScreen ou écran Driver : décision Papa en attente) :
-    # un simple écran Profil ne prouve pas un rafraîchissement KYC (essai 17, faux PASS).
-    mark lot-rider-kyc-refresh INCONCLUSIVE "cible Rider ISC-22 non tranchée (décision Papa) : aucune preuve de rafraîchissement côté Rider"
+    # ISC-22 ne concerne que le Driver (décision Papa 30/11) : plus de point L5b côté Rider.
   else
     mark lot-kyc-refresh FAIL "admin approve HTTP $code (pending was $pend_code)"
-    mark lot-rider-kyc-refresh FAIL "skipped: admin approve failed"
   fi
 else
   mark lot-kyc-refresh FAIL "set GALASS_E2E_ADMIN_APPROVE_URL+TOKEN (staging helper)"
-  mark lot-rider-kyc-refresh FAIL "blocked on lot-kyc-refresh (admin API gap)"
 fi
 
 # ================================================================== L6 gaps

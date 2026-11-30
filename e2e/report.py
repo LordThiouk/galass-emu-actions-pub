@@ -65,7 +65,7 @@ P0_LOT = """api-preflight apk-base-url emulator-boot apk-install
 lot-rider-camera-ok lot-rider-camera-denied
 lot-driver-camera-profile lot-driver-camera-permit lot-driver-camera-vehicle
 lot-driver-camera-denied
-lot-kyc-refresh lot-rider-kyc-refresh
+lot-kyc-refresh
 no-prod-calls""".split()
 
 # Every P0 point whose truth claim rests on a screenshot.
@@ -82,7 +82,7 @@ UI_POINTS = {
     "lot-rider-camera-ok", "lot-rider-camera-denied",
     "lot-driver-camera-profile", "lot-driver-camera-permit",
     "lot-driver-camera-vehicle", "lot-driver-camera-denied",
-    "lot-kyc-refresh", "lot-rider-kyc-refresh",
+    "lot-kyc-refresh",
 }
 
 
