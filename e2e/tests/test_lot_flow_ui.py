@@ -41,6 +41,7 @@ check(src.count("\nclose_camera\n") >= 4, "close_camera après chaque capture ca
 # Essai 14 : champs photo Driver sans libellé dans le dump -> tap par position ; permission -> tout package.
 check(src.count("tap_rel 500 470") == 2, "Driver L3a et L4 tapent le champ Photo Permis (Recto) par position")
 check(src.count('tap_text_any "$DENY_RE"') == 2, "refus de permission L2 (Rider) et L4 (Driver) sans filtre de package")
+check(src.count('tap_text_any "$DENY_RE" 15 0.3') == 2, "lecture de l'écran juste après le refus (le message FR disparaît vite)")
 check('try_tap "$RIDER_PKG" "Deny"' not in src and 'try_tap "$DRIVER_PKG" "Deny"' not in src, "plus de refus filtré sur le package de l'app")
 check("mark lot-driver-camera-vehicle INCONCLUSIVE" in src, "L3c honnêtement INCONCLUSIVE (écran véhicule non atteint)")
 dm = re.search(r'^DENY_RE="([^"]*)"', src, re.M)

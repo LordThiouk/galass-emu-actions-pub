@@ -115,7 +115,7 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
 PYT
 )
     fi
-    if [ -n "$xy" ]; then adb shell input tap $xy; sleep 2; return 0; fi
+    if [ -n "$xy" ]; then adb shell input tap $xy; sleep "${3:-2}"; return 0; fi
     sleep 2; t=$((t + 2))
   done
   log "tap_text_any: introuvable /$re/"
@@ -412,7 +412,7 @@ try_tap "$RIDER_PKG" "Modifier le profil" "Éditer" || true
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
 # System permission dialog (permissioncontroller): Deny — pas de filtre de package.
-tap_text_any "$DENY_RE" 15 || true
+tap_text_any "$DENY_RE" 15 0.3 || true
 cap lot-rider-camera-denied L2-lot-rider-camera-denied "$RIDER_PKG" 20
 close_camera
 if logcat_has_fatal "$RIDER_PKG" "$L2_OFF"; then
@@ -444,7 +444,7 @@ launch "$DRIVER_PKG"; wait_fg "$DRIVER_PKG" 60 || true
 sleep 3
 tap_rel 500 470
 tap_text_any "Prendre une photo" 15 || true
-tap_text_any "$DENY_RE" 15 || true
+tap_text_any "$DENY_RE" 15 0.3 || true
 cap lot-driver-camera-denied L4-lot-driver-camera-denied "$DRIVER_PKG" 20
 close_camera
 if logcat_has_fatal "$DRIVER_PKG" "$L4_OFF"; then
