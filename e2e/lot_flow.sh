@@ -428,7 +428,7 @@ launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 # Navigate: Menu → Profil (best-effort FR strings)
 wait_text "Partons pour une course|Où allez-vous" 60 || true
 tap_text_any "^Menu" 15 || true; log_screen "Rider après Menu"
-tap_text_any "^Profil|Mon profil|Mon compte|Compte" 15 || true; log_screen "Rider après Profil"
+tap_text_any "^Profil$" 15 || true; log_screen "Rider après Profil"
 tap_text_any "Modifier le profil|Éditer" 15 || true; log_screen "Rider après Modifier"
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
@@ -447,7 +447,7 @@ revoke_camera "$RIDER_PKG"
 launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 60 || true
 wait_text "Partons pour une course|Où allez-vous" 60 || true
 tap_text_any "^Menu" 15 || true
-tap_text_any "^Profil|Mon profil|Mon compte|Compte" 15 || true
+tap_text_any "^Profil$" 15 || true
 tap_text_any "Modifier le profil|Éditer" 15 || true
 tap_photo_badge "$RIDER_PKG" || true
 try_tap "$RIDER_PKG" "Prendre une photo" "Caméra" || true
@@ -548,9 +548,10 @@ if [ -n "${GALASS_E2E_ADMIN_APPROVE_URL:-}" ] && [ -n "${GALASS_E2E_ADMIN_TOKEN:
     launch "$RIDER_PKG"; wait_fg "$RIDER_PKG" 30 || true
     wait_text "Partons pour une course|Où allez-vous" 60 || true
     tap_text_any "^Menu" 15 || true
-    tap_text_any "^Profil|inscription|Compléter" 15 || true
     log_screen "Rider L5b"
-    cap lot-rider-kyc-refresh L5b-lot-rider-kyc-refresh "$RIDER_PKG" 20
+    # Pas de cible Rider définie pour ISC-22 (RegistrationScreen ou écran Driver : décision Papa en attente) :
+    # un simple écran Profil ne prouve pas un rafraîchissement KYC (essai 17, faux PASS).
+    mark lot-rider-kyc-refresh INCONCLUSIVE "cible Rider ISC-22 non tranchée (décision Papa) : aucune preuve de rafraîchissement côté Rider"
   else
     mark lot-kyc-refresh FAIL "admin approve HTTP $code (pending was $pend_code)"
     mark lot-rider-kyc-refresh FAIL "skipped: admin approve failed"
